@@ -61,9 +61,16 @@ const streams = new Set(), perIp = new Map();
 function stream(req, res) {
   const ip = clientIp(req), n = perIp.get(ip) || 0; if (n >= 12 || streams.size >= 8000) return send(res, 429, { error: 'Too many open pages.' }); perIp.set(ip, n + 1);
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-  res.write('retry: 3000\n\nevent: hello\ndata: ' + JSON.stringify({ seq: R.S.seq, build: BUILD }) + '\n\n'); streams.add(res);
-  res.on('close', () => { streams.delete(res); const m = (perIp.get(ip) || 1) - 1; if (m > 0) perIp.set(ip, m); else perIp.delete(ip); });
+  res.write('retry: 3000\n\nevent: hello\ndata: ' + JSON.stringify({ seq: R.S.seq, build: BUILD }) + '\n\n'); res.pad = (session(req) || {}).id || ''; streams.add(res); came();
+  res.on('close', () => { streams.delete(res); came(); const m = (perIp.get(ip) || 1) - 1; if (m > 0) perIp.set(ip, m); else perIp.delete(ip); });
 }
+// Who has the site open, each person once however many tabs. Members can choose not to be named.
+function here() {
+  const ids = new Set(); for (const r of streams) if (r.pad) ids.add(r.pad); const who = []; let guests = 0, quiet = 0;
+  for (const id of ids) { const u = P.get(id); if (!u || u.guest) guests++; else if (u.hide) quiet++; else who.push({ n: u.n, ...(u.role === 'mod' ? { m: 1 } : {}) }); }
+  who.sort((a, b) => (b.m || 0) - (a.m || 0) || a.n.localeCompare(b.n)); return { n: Math.max(1, ids.size), who: who.slice(0, 300), guests, quiet };
+}
+let cameT = null, wasHere = ''; const came = () => { if (cameT) return; cameT = setTimeout(() => { cameT = null; const h = here(), j = JSON.stringify(h); if (j !== wasHere) { wasHere = j; cast('online', h); } }, 1000); cameT.unref(); };
 function cast(ev, data) { const line = 'event: ' + ev + '\ndata: ' + JSON.stringify(data) + '\n\n'; for (const r of streams) { try { if (r.writableLength < 524288) r.write(line); else r.destroy(); } catch (e) { streams.delete(r); } } }
 
 if (demo) demo.fill(R, K);
@@ -73,7 +80,7 @@ const COOKIE = 'pad', ipKey = (req) => 'ip:' + crypto.createHmac('sha256', SECRE
 const tokenOf = (req) => { const m = /(?:^|;\s*)pad=([^;]+)/.exec(req.headers.cookie || ''); return m ? m[1] : ''; };
 const session = (req) => { const s = P.read(tokenOf(req)); return s && s.user; };
 const setCookie = (req, v, age) => ({ 'Set-Cookie': COOKIE + '=' + v + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + (age == null ? 5184000 : age) + (/^https/.test(baseUrl(req)) ? '; Secure' : '') });
-const me = (u) => (u ? { id: u.id, n: u.n, guest: !!u.guest, mod: u.role === 'mod', wallet: u.wallet || null } : null);
+const me = (u) => (u ? { id: u.id, n: u.n, guest: !!u.guest, mod: u.role === 'mod', wallet: u.wallet || null, hide: !!u.hide } : null);
 const tag = (u) => ({ id: u.id, n: u.n, ...(u.guest ? { g: 1 } : {}), ...(u.role === 'mod' ? { m: 1 } : {}) });
 const member = (req) => { const u = session(req); return u && !u.guest && !P.stopped(u, ipKey(req)) ? u : null; };
 async function holds(u, mint) { // does the linked wallet have any of it
@@ -133,7 +140,7 @@ const launch = require('./launch')({
 const noticeStore = store('notice.json'), visitors = makeVisitors({ file: path.join(DATA_DIR, 'visitors.json'), secret: SECRET });
 function start(req, res) {
   let u = session(req), h = {}; if (!u) { if (limited('guest:' + clientIp(req), 200)) return send(res, 429, { error: 'Too many new guests from this address. Try again later.' }); u = P.guest(); h = setCookie(req, P.cookie(u)); } visitors.seen(crypto.createHash('sha256').update(u.id).digest('hex').slice(0, 24), true);
-  const n = noticeStore.read(); send(res, 200, { me: me(u), rooms: R.rooms(), react: REACT, hosts: HOSTS, voice: voice.state(), online: Math.max(1, streams.size), members: P.count(), cluster: cfg().cluster, launching: launch.publicOn(), support: core.supportWallet() ? { to: core.supportWallet(), cluster: cfg().cluster, devnetProxy: cfg().cluster === 'devnet' && !!core.devnetRpc() } : null, notice: n && Date.now() - n.at < 6 * HOUR ? n : null, demo: DEMO, now: Date.now(), build: BUILD }, h);
+  const n = noticeStore.read(); send(res, 200, { me: me(u), rooms: R.rooms(), react: REACT, hosts: HOSTS, voice: voice.state(), online: here(), members: P.count(), cluster: cfg().cluster, launching: launch.publicOn(), support: core.supportWallet() ? { to: core.supportWallet(), cluster: cfg().cluster, devnetProxy: cfg().cluster === 'devnet' && !!core.devnetRpc() } : null, notice: n && Date.now() - n.at < 6 * HOUR ? n : null, demo: DEMO, now: Date.now(), build: BUILD }, h);
 }
 function roomApi(req, res, id, q) { if (!R.room(id)) return send(res, 404, { error: 'That room is gone.' }); const l = R.list(id, Number(q.get('before')) || 0), d = dress(l); Object.keys(d.votes).slice(-40).forEach(market.want); send(res, 200, { msgs: l, ...d, seq: R.S.seq }); }
 async function coinApi(req, res, a) {
@@ -179,6 +186,7 @@ const acts = {
     const id = String(b.uid || ''), t = P.get(id), ms = HUSH[b.s]; if (ms === undefined || !/^[ug][0-9a-f]+$/.test(id)) return send(res, 400, { error: 'Nobody to mute.' }); if (u.guest || (t && t.role === 'mod') || id === u.id) return send(res, 403, { error: 'You can\u2019t mute them.' });
     if (u.role === 'mod') { P.mute(id, ms); if (ms) voice.drop(id).catch(() => {}); return send(res, 200, { ok: true }); } if (!R.rules(u, String(b.room))) return send(res, 403, { error: 'Only the owner of this room can do that.' }); const r = R.hush(String(b.room), id, ms); send(res, r.error ? 404 : 200, r);
   },
+  quiet(req, res, u, b) { if (u.guest) return send(res, 401, { error: 'Sign in first.' }); if (limited('quiet:' + u.id, 60)) return send(res, 429, { error: 'Slow down a little.' }); u.hide = !!b.hide; dirty.add('people'); came(); send(res, 200, { ok: true, me: me(u) }); },
   voicejoin(req, res, u) { if (limited('voice:' + clientIp(req), 60)) return send(res, 429, { error: 'That\u2019s a lot of joining. Wait a while.' }); const { status, ...r } = voice.enter(u); if (r.ok) voice.soon(4000); send(res, status || 200, r); },
   voiceping(req, res, u) { if (!limited('vping:' + u.id, 400)) voice.soon(); send(res, 200, { ok: true }); },
   async voicemod(req, res, u, b) { const id = String(b.uid || ''), t = P.get(id); if (u.role !== 'mod') return send(res, 403, { error: 'Only moderators can do that.' }); if (id === u.id || (t && t.role === 'mod')) return send(res, 403, { error: 'You can\u2019t do that to them.' }); if (!['mic', 'kick'].includes(b.what)) return send(res, 400, { error: 'Nothing to do.' }); let r; try { r = await voice.mod(id, b.what); } catch (e) { r = { status: 502, error: 'Voice didn\u2019t answer. Try again.' }; } const { status, ...x } = r; send(res, status || 200, x); },
@@ -186,7 +194,7 @@ const acts = {
   edit(req, res, u, b) { const r = R.rules(u, String(b.room)) ? R.edit(String(b.room), b) : { error: 'Only the owner of this room can do that.' }; send(res, r.error ? 403 : 200, r); },
   close(req, res, u, b) { const o = R.room(String(b.room)), r = o && o.by && o.by === u.id ? R.close(o.id) : { error: 'Only the owner of this room can do that.' }; send(res, r.error ? 403 : 200, r); },
 };
-const QUIET = new Set(['report', 'remove', 'voiceping']); // still open to somebody who is muted
+const QUIET = new Set(['quiet', 'report', 'remove', 'voiceping']); // still open to somebody who is muted
 
 /* ---------- the office (admin) ---------- */
 const admin = {
@@ -280,7 +288,7 @@ const server = http.createServer(async (req, res) => {
 /* ---------- the clock ---------- */
 async function refresh() { if (demo) return moved(demo.step()); await market.refresh(K.following()); }
 const every = (fn, ms) => setInterval(() => { Promise.resolve().then(fn).catch((e) => log(e.message)); }, ms).unref();
-if (!TEST) { every(refresh, DEMO ? 5000 : 30000); } every(save, 4000); if (!TEST) { every(() => voice.tick(), POLL); voice.soon(1500); } every(() => cast('online', { n: Math.max(1, streams.size) }), 15000); every(() => visitors.save(), 60000);
+if (!TEST) { every(refresh, DEMO ? 5000 : 30000); } every(save, 4000); if (!TEST) { every(() => voice.tick(), POLL); voice.soon(1500); } every(() => visitors.save(), 60000);
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { save(); visitors.save(); } catch (e) { console.error(e); } process.exit(0); });
 if (require.main === module) server.listen(PORT, '0.0.0.0', () => {
   console.log('AlphaPad on ' + PORT + ', launching on ' + cfg().cluster + ', data in ' + DATA_DIR + (DEMO ? ', with example talk' : ''));

@@ -11,7 +11,7 @@
 <nav id="side" aria-label="Rooms">
   <div class="bind"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="hot" x1="7" y1="0" x2="25" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#b0610f"/><stop offset=".5" stop-color="#7c2482"/><stop offset="1" stop-color="#1c3fb4"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="#cdd3d9"/><path d="m7 21 7-7 4 4 7-9" fill="none" stroke="url(#hot)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>AlphaPad</a><button type="button" class="x only-small" id="sclose">Close</button></div>
   <div class="scroll"><section id="voice" aria-label="Trading floor" hidden><b>Trading floor</b><p id="vsub"></p><div id="vfaces"></div><button type="button" class="b small" id="vjoin">Join voice</button></section><div id="official" class="rooms"></div><h2>Members&rsquo; rooms</h2><div id="members" class="rooms"></div><button type="button" class="b small" id="newroom">Open a room</button></div>
-  <div class="foot"><a class="b main" href="/launch" id="launch">Launch a coin</a><button type="button" class="b small" id="support" hidden>Support AlphaPad</button><p><span id="online"></span> <button type="button" class="lk" id="help">How it works</button></p></div>
+  <div class="foot"><a class="b main" href="/launch" id="launch">Launch a coin</a><button type="button" class="b small" id="support" hidden>Support AlphaPad</button><p><button type="button" class="lk" id="online"></button> <button type="button" class="lk" id="help">How it works</button></p></div>
 </nav>
 <main id="chat">
   <header class="bar"><button type="button" class="b small only-small" id="menu">Rooms<i id="dot" hidden></i></button><div class="ttl"><h1 id="rname">AlphaPad</h1><p id="rabout"></p></div><button type="button" class="b small" id="rset" hidden>Settings</button><button type="button" class="b small only-mid" id="coins">Coins</button><button type="button" id="me" class="mebtn"></button></header>
@@ -28,7 +28,7 @@
     <p class="under"><span id="hint"></span> <button type="button" class="lk" id="pick" hidden>Pick a username</button></p>
   </form>
 </main>
-<aside id="panel" aria-label="Coins and callers"><div id="ptabs"><button type="button" data-k="moving">Moving now</button><button type="button" data-k="callers">Top callers</button><button type="button" class="x only-mid" id="pclose">Close</button></div><div id="pbody"></div></aside>
+<aside id="panel" aria-label="Coins and callers"><div id="ptabs"><button type="button" data-k="moving">Moving now</button><button type="button" data-k="callers">Top callers</button><button type="button" data-k="here">Here</button><button type="button" class="x only-mid" id="pclose">Close</button></div><div id="pbody"></div></aside>
 <div id="vsound" hidden></div><div id="veil" hidden></div><p id="toast" role="status" hidden></p>
 <script src="/pad.js?b=%B%"></script>
 </body></html>
