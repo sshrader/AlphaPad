@@ -10,7 +10,7 @@ export function api(token) {
 }
 let lib = null; export const launcher = () => lib || (lib = new Promise((ok, no) => { if (window.PadLaunch) return ok(window.PadLaunch); const s = document.createElement('script'); s.src = '/launch.js'; s.onload = () => (window.PadLaunch ? ok(window.PadLaunch) : no(new Error('The launch code did not start.'))); s.onerror = () => { lib = null; no(new Error('The launch code is missing. The server needs npm run build.')); }; document.head.append(s); }));
 export const wallet = { key: null, get p() { const p = window.phantom && window.phantom.solana; return p && p.isPhantom ? p : window.solana || null; },
-  async connect() { const p = this.p; if (!p) throw new Error('No Solana wallet in this browser. Install Phantom, or open this page inside the Phantom app.'); const r = await p.connect(); this.key = (r && r.publicKey ? r.publicKey : p.publicKey).toString(); $('wbtn').textContent = short(this.key); return this.key; } };
+  async connect() { const p = this.p; if (!p) throw new Error('No Solana wallet in this browser. Install Phantom, or open this page inside the Phantom app.'); const r = await p.connect(); this.key = (r && r.publicKey ? r.publicKey : p.publicKey).toString(); if ($('wbtn')) $('wbtn').textContent = short(this.key); return this.key; } };
 // Where a coin can be looked at. GMGN, Padre and DexScreener only list mainnet coins.
 const SITES = { gmgn: { name: 'GMGN', url: 'https://gmgn.ai/sol/token/' }, padre: { name: 'Padre', url: 'https://trade.padre.gg/trade/solana/' } };
 const out = (text, href, cls = 'b') => { const a = el('a', cls, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };

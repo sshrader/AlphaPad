@@ -38,6 +38,8 @@ const cfg = () => ({
   maxBuy: env('CLUSTER') === 'mainnet' ? 10 : 5,
   pump: pumpShare(),
 });
+// Where "Support AlphaPad" sends SOL. Only a wallet that was set on purpose, never the built-in default.
+const supportWallet = () => { const w = b58env('PLATFORM_WALLET'); try { return w && b58decode(w).length === 32 ? w : ''; } catch (e) { return ''; } };
 const devnetRpc = () => (/^https?:\/\//.test(env('DEVNET_RPC_URL')) ? env('DEVNET_RPC_URL') : '');
 const rpcUrl = (c) => (c.cluster === 'devnet' ? devnetRpc() || 'https://api.devnet.solana.com' : /^https?:\/\//.test(c.rpc) ? c.rpc : 'https://api.mainnet-beta.solana.com');
 const platformFor = (c) => c.platformId || RAYDIUM_PLATFORM[c.cluster];
@@ -155,4 +157,4 @@ const store = (name) => ({
 const SECRET = (() => { const f = path.join(DATA_DIR, 'pad-secret'); try { return fs.readFileSync(f, 'utf8').trim(); } catch (e) { const s = crypto.randomBytes(32).toString('hex'); try { fs.writeFileSync(f, s, { mode: 0o600 }); } catch (e2) { /* memory only */ } return s; } })();
 setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.length || now - v[v.length - 1] > 3600000) hits.delete(k); }, 600000).unref();
 
-module.exports = { DATA_DIR, META_DIR, IMG_DIR, PUBLIC, DIST, B58_RE, SIG_RE, env, b58env, cfg, devnetRpc, rpcUrl, platformFor, venueOf, text, b58decode, verifySignature, limited, clientIp, BASE_HEADERS, send, readBody, jsonBody, baseUrl, adminOpen, adminOk, guardAdmin, loadBook, saveBook, nextId, esc, hostOf, off, on, BAD_NAME, store, SECRET };
+module.exports = { DATA_DIR, META_DIR, IMG_DIR, PUBLIC, DIST, B58_RE, SIG_RE, env, b58env, cfg, supportWallet, devnetRpc, rpcUrl, platformFor, venueOf, text, b58decode, verifySignature, limited, clientIp, BASE_HEADERS, send, readBody, jsonBody, baseUrl, adminOpen, adminOk, guardAdmin, loadBook, saveBook, nextId, esc, hostOf, off, on, BAD_NAME, store, SECRET };

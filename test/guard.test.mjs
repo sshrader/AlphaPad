@@ -4,10 +4,15 @@ import { Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionM
 import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import { PUMP_SDK } from '@pump-fun/pump-sdk';
 import { inspect } from '../src/launch/guard.js';
+import { tipTx } from '../src/launch/tip.js';
 import { inspectPump } from '../src/launch/guard-pump.js';
 
 const user = Keypair.generate().publicKey, mint = Keypair.generate().publicKey, platform = Keypair.generate().publicKey;
 const program = new PublicKey('DRay6fNdQ5J82H7xV6uq2aV3mNrUZ1J4PgSKsWgptcm6');
+{ // Support: one transfer, to the site's wallet, for exactly that much.
+  const t = tipTx(user, platform, '0.1'), d = SystemProgram.programId; assert.equal(t.instructions.length, 1); const ix = t.instructions[0]; assert(ix.programId.equals(d) && ix.keys[0].pubkey.equals(user) && ix.keys[1].pubkey.equals(platform)); assert.equal(ix.data.readBigUInt64LE(4), 100000000n);
+  for (const bad of ['0', '-1', '11', 'x', '0.001']) assert.throws(() => tipTx(user, platform, bad), /0.01 to 10/); assert.throws(() => tipTx(user, user, '1'), /own wallet/);
+}
 const wsol = getAssociatedTokenAddressSync(NATIVE_MINT, user);
 const key = (pubkey, isSigner = false) => ({ pubkey, isSigner, isWritable: true });
 const launch = new TransactionInstruction({ programId: program, keys: [key(user, true), key(mint, true), key(platform)], data: Buffer.from([1]) });

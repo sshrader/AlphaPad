@@ -26,7 +26,7 @@ Run **one** replica. Live messages are passed around in memory, so two copies wo
 | `CLUSTER` | `mainnet` launches real coins. Anything else launches on devnet with test SOL. Coin lookups always use mainnet |
 | `RPC_URL` | A mainnet Solana RPC (Helius, for example). Needed for dependable safety checks, "holds it" checks and mainnet launches |
 | `DEVNET_RPC_URL` | Optional, for devnet launches |
-| `PLATFORM_WALLET`, `PUMP_PLATFORM_BPS` | Who gets the site's share of creator fees on pump.fun launches, and how much. 100 is 1%, the default |
+| `PLATFORM_WALLET`, `PUMP_PLATFORM_BPS` | Your wallet. It turns on the **Support AlphaPad** button, which sends SOL there. It also gets the site's share of creator fees on pump.fun launches, and `PUMP_PLATFORM_BPS` says how much: 100 is 1%, the default |
 | `PLATFORM_ID` | Your own Raydium LaunchLab platform. Without it, Raydium's is used and the site earns nothing from LaunchLab |
 | `PINATA_JWT`, `PINATA_GATEWAY` | Keep coin pictures and details on IPFS |
 | `PUBLIC_LAUNCH` | `off` stops launches |

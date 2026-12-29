@@ -2,6 +2,7 @@
 import { $, el, btn, link, num, clock, theme } from './ui.js';
 import { get, post, listen } from './net.js';
 import { D, act, take, face, coinCard, ticket, votes, redraw, coinRow, coinView, recordView, boardView, callRow } from './coins.js';
+import { support } from './support.js';
 import { dialog, field, form, join, account } from './account.js';
 theme();
 const S = { rooms: [], room: null, logs: {}, unread: {}, react: [], hosts: [], re: null, panel: null, seq: 0, build: null, launching: true }, wide = matchMedia('(min-width: 1080px)'), touch = matchMedia('(hover: none)');
@@ -141,7 +142,7 @@ addEventListener('popstate', () => { const m = /^\/r\/([a-z0-9-]+)/.exec(locatio
 
 (async () => {
   const s = await get('/api/start'); if (s.error) { log.replaceChildren(el('div', 'empty', el('p', '', s.error), btn('Try again', () => location.reload()))); return; }
-  Object.assign(S, { rooms: s.rooms, react: s.react, hosts: s.hosts, build: s.build, launching: s.launching }); S.seq = Math.max(0, ...s.rooms.map((r) => r.last)); $('launch').hidden = !s.launching; $('online').textContent = num(s.online) + ' here now'; if (s.demo) $('demo').hidden = false; setMe(s.me); notice(s.notice);
+  Object.assign(S, { rooms: s.rooms, react: s.react, hosts: s.hosts, build: s.build, launching: s.launching }); S.seq = Math.max(0, ...s.rooms.map((r) => r.last)); $('launch').hidden = !s.launching; $('support').hidden = !s.support; $('support').onclick = () => { closeSheets(); support(s.support); }; $('online').textContent = num(s.online) + ' here now'; if (s.demo) $('demo').hidden = false; setMe(s.me); notice(s.notice);
   const p = location.pathname, m = /^\/(r|coin|u|call)\/([^/]+)/.exec(p); unreadFrom(); await go(m && m[1] === 'r' ? m[2] : m ? 'lobby' : p === '/' ? mem.get('room', 'lobby') : 'lobby', false); connect();
   if (m && m[1] === 'coin') panel('coin', m[2], false); else if (m && m[1] === 'u') panel('who', m[2], false); else if (m && m[1] === 'call') { const c = D.calls[m[2]] || ((await get('/api/callers')).recent || []).find((x) => String(x.id) === m[2]); if (c) panel('coin', c.mint, false); else if (wide.matches) panel('moving'); } else if (wide.matches) panel('moving');
 })();

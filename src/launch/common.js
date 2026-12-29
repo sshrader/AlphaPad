@@ -82,7 +82,7 @@ export async function sendAndPoll(conn, raw, lastValidBlockHeight) {
     }
     await wait(1200);
   }
-  throw Object.assign(new Error('Still waiting after about 90 seconds. Check the signature on Solana Explorer before launching this coin again.'), { signature: sig });
+  throw Object.assign(new Error('Still waiting after about 90 seconds. Check the signature on Solana Explorer before trying again.'), { signature: sig });
 }
 
 // A transaction is only good for 150 blocks, about 30 seconds. This takes a fresh blockhash just before the wallet is

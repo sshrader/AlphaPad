@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const chain = require('./chain');
-const { META_DIR, IMG_DIR, B58_RE, SIG_RE, env, cfg, devnetRpc, rpcUrl, platformFor, venueOf, text, b58decode, verifySignature, limited, clientIp, BASE_HEADERS, send, readBody, jsonBody, baseUrl, adminOk, guardAdmin, loadBook, saveBook, nextId, BAD_NAME } = require('./core');
+const { META_DIR, IMG_DIR, B58_RE, SIG_RE, env, cfg, supportWallet, devnetRpc, rpcUrl, platformFor, venueOf, text, b58decode, verifySignature, limited, clientIp, BASE_HEADERS, send, readBody, jsonBody, baseUrl, adminOk, guardAdmin, loadBook, saveBook, nextId, BAD_NAME } = require('./core');
 
 const CHALLENGE_TTL = 5 * 60 * 1000;
 const HOLD_TTL = 15 * 60 * 1000;
@@ -279,13 +279,13 @@ async function adminRemove(req, res) {
 }
 
 // Forwards one JSON-RPC call to the private RPC, so its address stays private. Open to the admin, and to visitors while
-// public launches are on (their wallets need it to launch), limited per address and to the calls a launch makes.
+// public launches or support are on (their wallets need it to send), limited per address and to the calls a launch makes.
 const RPC_METHODS = new Set(['getLatestBlockhash', 'getBlockHeight', 'getAccountInfo', 'getMultipleAccounts', 'getBalance', 'getSlot',
   'simulateTransaction', 'sendTransaction', 'getSignatureStatuses', 'getTransaction', 'getGenesisHash', 'getFeeForMessage', 
   'getMinimumBalanceForRentExemption', 'getRecentPrioritizationFees', 'getTokenAccountBalance', 'getTokenAccountsByOwner', 'getEpochInfo', 'getVersion']);
 async function rpcProxy(req, res, cluster) {
   if (!adminOk(req)) {
-    if (!publicOn()) { if (!guardAdmin(req, res)) return; }
+    if (!publicOn() && !supportWallet()) { if (!guardAdmin(req, res)) return; }
     else if (limited('rpc:' + clientIp(req), 3000)) return send(res, 429, { error: 'Too many requests. Try again later.' });
   }
   const c = cfg(), target = c.cluster !== cluster ? '' : cluster === 'devnet' ? devnetRpc() : /^https?:\/\//.test(c.rpc) ? c.rpc : '';
