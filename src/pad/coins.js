@@ -55,7 +55,7 @@ export function ticket(id, { votes: withVotes = true } = {}) {
 export function redraw() { document.querySelectorAll('[data-live]').forEach((e) => { if (e.redraw && !e.matches(':active')) e.redraw(); }); }
 
 /* ---------- the side panel ---------- */
-export const coinRow = (c) => { const b = btn('', () => act.coin(c.mint), 'crow'); b.append(logo(c), name(c), el('span', 'mc', el('b', '', cash(c.mc)), move(c.c1))); return b; };
+export const coinRow = (c, rank) => { const b = btn('', () => act.coin(c.mint), 'crow'); b.append(logo(c), rank ? el('span', 'cn', el('b', '', rank + '. $' + c.s), el('small', '', cash(c.v1) + ' traded')) : name(c), el('span', 'mc', el('b', '', cash(c.mc)), move(c.c1))); return b; };
 export function callRow(c) { const b = btn('', () => act.coin(c.mint), 'crow call'); b.append(el('span', 'cn', el('b', '', '$' + c.s), el('small', '', 'at ' + cash(c.mc0) + ', ' + ago(c.at) + ' ago')), el('span', 'pk', el('small', '', 'peak '), el('b', tone(c.peak), times(c.peak))), el('span', 'pk', el('small', '', 'now '), el('b', tone(c.now), times(c.now)))); return b; }
 export function coinView({ coin: c, links, calls }) {
   const w = el('div', 'stack'), head = el('div', 'stack'); w.dataset.live = '1';

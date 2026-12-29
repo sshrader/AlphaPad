@@ -9,7 +9,7 @@ One place to talk about Solana coins: live rooms, instant coin lookups, calls wi
 - **`/call <address> why`** stamps the market cap and follows the coin for two weeks. Calls can't be edited or deleted by anybody. Members only.
 - **I'm in, Watching, Passing** on every coin. A linked wallet that holds the coin is shown as holding it.
 - **`/launch`** launches a coin on pump.fun or Raydium LaunchLab from the person's own wallet and calls it out in the chat, always marked as theirs.
-- **`/top`** shows the best callers, by the middle result of their calls. **`/hot`** shows what's trending.
+- **`/top`** shows the best callers, by the middle result of their calls. **`/hot`** shows the most traded coins of the last hour.
 
 ## Put it on Railway
 
@@ -47,4 +47,4 @@ npm run dev      # http://localhost:3000 with example talk
 npm test
 ```
 
-Prices come from DexScreener and trending from GeckoTerminal, both free and without a key. Data is JSON files in `DATA_DIR` (`/data` on Railway). Each room keeps its last 400 messages.
+Prices and volume come from DexScreener. The top list takes GeckoTerminal's busiest Solana pools of the last hour and ranks them by DexScreener's one hour volume. Both are free and need no key. Data is JSON files in `DATA_DIR` (`/data` on Railway). Each room keeps its last 400 messages.

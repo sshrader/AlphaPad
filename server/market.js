@@ -1,8 +1,10 @@
 'use strict';
 // Coin numbers. Price, market cap, volume and liquidity come from DexScreener (free, no key). Safety comes from the chain.
-// Trending comes from GeckoTerminal. Everything is cached and shared, so a thousand people looking costs the same as one.
+// Which coins are busy comes from GeckoTerminal. Everything is cached and shared, so a thousand people looking costs the same as one.
 const chain = require('./chain');
 const DEX = () => process.env.DEX_URL || 'https://api.dexscreener.com', GECKO = () => process.env.GECKO_URL || 'https://api.geckoterminal.com/api/v2';
+// SOL and the big dollar coins trade the most all day, so they would only take up room.
+const MAJORS = ['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'];
 const FRESH = 20000, SAFE = 180000, num = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v), str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n);
 
 function pick(pairs, mint) { // the deepest pair where this coin is the one being priced
@@ -34,9 +36,14 @@ function makeMarket({ rpc, rpcUrl, fetchJson, extra, onCoins }) {
     try { const x = await chain.coinChain(rpc, m, null, rpcUrl(), chain.PUMP), o = C.get(m); if (o) { o.safe = { mint: x.authority ? !!x.authority.mint : null, freeze: x.authority ? !!x.authority.freeze : null, top10: x.top10Pct != null ? +x.top10Pct.toFixed(1) : null, holders: x.holderCount != null ? x.holderCount : null, curve: x.pool && !x.pool.complete ? +x.pool.progress.toFixed(1) : null }; if (onCoins) onCoins([look(m)]); } } catch (e) { /* shown as unknown */ }
     return (known(m) || {}).safe;
   }
+  // The top coins of the last hour. DexScreener has no public list, so the candidates are GeckoTerminal's busiest pools of the
+  // last hour and whatever is being talked about here, and DexScreener's own one hour volume decides the order.
   async function trending() {
     if (Date.now() - trend.at < 60000) return trend.l; trend.at = Date.now();
-    try { const r = await fetchJson(GECKO() + '/networks/solana/trending_pools?page=1'), ids = []; for (const p of (r && r.data) || []) { const i = p.relationships && p.relationships.base_token && p.relationships.base_token.data && p.relationships.base_token.data.id, m = i && i.replace(/^solana_/, ''); if (m && !ids.includes(m) && m !== 'So11111111111111111111111111111111111111112') ids.push(m); } const l = ids.slice(0, 15); await many(l); trend.l = l.filter((m) => known(m)); } catch (e) { trend.at = Date.now() - 45000; }
+    const page = (q) => fetchJson(GECKO() + '/networks/solana/trending_pools?' + q).then((r) => ((r && r.data) || []).map((p) => { const t = p.relationships && p.relationships.base_token && p.relationships.base_token.data; return t && String(t.id).replace(/^solana_/, ''); }));
+    const got = await Promise.allSettled([page('duration=1h&page=1'), page('duration=1h&page=2')]), ids = new Set(got.flatMap((g) => (g.status === 'fulfilled' ? g.value : []))); if (!ids.size) { trend.at = Date.now() - 40000; return trend.l; }
+    for (const m of seen.keys()) if (ids.size < 90) ids.add(m); for (const m of MAJORS) ids.delete(m); ids.delete(null); ids.delete(undefined);
+    try { const l = [...ids]; await many(l); trend.l = l.map(look).filter((c) => c && !c.demo && !c.devnet && !c.lost && c.mc && c.v1 > 0 && (c.liq == null || c.liq >= 1000) && Date.now() - c.at < 120000).sort((a, b) => b.v1 - a.v1).slice(0, 20).map((c) => c.mint); } catch (e) { trend.at = Date.now() - 40000; }
     return trend.l;
   }
   const want = (m) => seen.set(m, Date.now()); // somebody is talking about it, so keep it fresh
