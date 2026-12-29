@@ -86,12 +86,12 @@ function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({ 'Content-Type': isStr ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8' }, BASE_HEADERS, headers || {}));
   res.end(isStr ? body : JSON.stringify(body));
 }
-function readBody(req, max) {
+function readBody(req, max, raw) {
   const limit = max || 4096;
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', (c) => { size += c.length; if (size > limit) { reject(Object.assign(new Error('Request is too large.'), { status: 413 })); req.destroy(); return; } chunks.push(c); });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(raw ? Buffer.concat(chunks) : Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }

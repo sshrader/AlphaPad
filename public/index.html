@@ -23,8 +23,9 @@
   <form id="compose" autocomplete="off">
     <div id="cmds" hidden></div>
     <div id="re" hidden><span id="retext"></span><button type="button" class="lk" id="reoff">Cancel</button></div>
+    <div id="picbar" hidden><img id="picprev" alt="Your picture"><button type="button" class="lk" id="picoff">Remove picture</button></div>
     <p id="err" role="status"></p>
-    <div class="line"><button type="button" id="slash" aria-label="Commands">/</button><textarea id="say" rows="1" maxlength="500" aria-label="Message" enterkeyhint="send"></textarea><button type="submit" class="b main" id="send">Send</button></div>
+    <div class="line"><button type="button" id="slash" aria-label="Commands">/</button><button type="button" id="addpic" aria-label="Add a picture" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.6" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3L16 11l4.5 5"/></svg></button><input type="file" id="picfile" accept="image/*" hidden><textarea id="say" rows="1" maxlength="500" aria-label="Message" enterkeyhint="send"></textarea><button type="submit" class="b main" id="send">Send</button></div>
     <p class="under"><span id="hint"></span> <button type="button" class="lk" id="pick" hidden>Pick a username</button></p>
   </form>
 </main>

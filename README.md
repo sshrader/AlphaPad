@@ -50,6 +50,12 @@ LiveKit's free plan counts one person connected for a minute as one minute, list
 
 The chat stops recovery phrases, private keys, invite links to other chats, and (for guests) links outside known sites. There are no private messages, because that's where most scams happen.
 
+## Pictures
+
+Off until you turn them on in `/admin`. Members can post pictures once their account is a day old (mods straight away), up to 20 a day. Pictures from newer members are covered until tapped. Two reports hide one until you look. Location and camera details are stripped, pictures are shrunk, and they're erased after 30 days or when the volume holds 400 MB of them.
+
+In `/admin` you can delete a picture, delete it and ban its poster along with all their pictures, or lock it away. **Lock it away** is only for child abuse material: nobody can open it in AlphaPad any more, but the file is kept in `/data/media/locked`, because US law says providers must report it to [NCMEC's CyberTipline](https://report.cybertip.org) and keep what they report for a year. Talk to a lawyer about how that applies to you.
+
 ## Working on it
 
 ```

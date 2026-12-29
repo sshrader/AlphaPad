@@ -3,6 +3,7 @@ import { $, el, btn, link, num, clock, theme } from './ui.js';
 import { get, post, listen } from './net.js';
 import { D, act, take, face, coinCard, ticket, votes, redraw, coinRow, coinView, recordView, boardView, callRow } from './coins.js';
 import { voice } from './voice.js';
+import { picture, picState, addPic, sendPic, dropPic, hasPic } from './pics.js';
 import { support } from './support.js';
 import { dialog, field, form, join, account } from './account.js';
 theme();
@@ -45,13 +46,13 @@ function rich(t) {
   const out = []; let i = 0; for (const m of t.matchAll(TOKEN)) { out.push(t.slice(i, m.index)); i = m.index + m[0].length; if (m[1]) { const u = m[1].replace(/[.,!?)]+$/, ''); i -= m[1].length - u.length; out.push(okHost(u) ? link(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60), u, 'lk', true) : u); } else if (m[2]) { const n = m[2].slice(1), b = btn(m[2], () => act.who(n), 'mention'); if (D.me && n.toLowerCase() === D.me.n.toLowerCase()) b.classList.add('me'); out.push(b); } else { const a = m[3]; out.push(btn(a.slice(0, 4) + '\u2026' + a.slice(-4), () => act.coin(a), 'mention')); } } out.push(t.slice(i)); return out.filter((x) => x !== '');
 }
 const hits = (m) => my() && ((m.t && new RegExp('@' + D.me.n + '\\b', 'i').test(m.t)) || (m.re && m.re.n === D.me.n && m.u.id !== D.me.id));
-const GONE = { self: 'They removed this message', mod: 'A moderator removed this message', reported: 'Hidden after several reports' };
+const GONE = { self: 'They removed this message', mod: 'A moderator removed this message', reported: 'Hidden after reports', locked: 'A moderator removed this message' };
 function bubble(m, prev) {
   const same = prev && prev.u && m.u && prev.u.id === m.u.id && m.at - prev.at < 300000 && !m.re && !prev.x, a = el('div', 'msg-row' + (same ? ' same' : '')); a.id = 'm' + m.id; a.dataset.id = m.id;
   if (m.x) { a.append(el('span', 'gut'), el('p', 'dim gone', GONE[m.x] || GONE.mod)); return a; } if (hits(m)) a.classList.add('forme');
   const body = el('div', 'body'); if (!same) { const w = m.u.g ? el('span', 'by', m.u.n) : btn(m.u.n, () => act.who(m.u.n), 'by'); body.append(el('p', 'meta', w, m.u.m ? el('span', 'flag', 'Mod') : null, el('time', '', clock(m.at)))); }
   if (m.re) { const q = btn('', () => { const t = $('m' + m.re.id); if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); } }, 'quote'); q.append(el('b', '', m.re.n), ' ' + m.re.t); body.append(q); }
-  if (m.k === 'call') body.append(ticket(m.call)); else { if (m.k === 'launch') body.append(el('p', 'said', 'I just launched this' + (m.t ? ':' : '.'))); if (m.t) body.append(el('p', 'said', ...rich(m.t))); if (m.mint) body.append(coinCard(m.mint)); }
+  if (m.k === 'call') body.append(ticket(m.call)); else { if (m.k === 'launch') body.append(el('p', 'said', 'I just launched this' + (m.t ? ':' : '.'))); if (m.t) body.append(el('p', 'said', ...rich(m.t))); if (m.pic) body.append(picture(m.pic, m.u.n)); if (m.mint) body.append(coinCard(m.mint)); }
   const rx = el('div', 'rx'); body.append(rx); drawRx(rx, m); a.append(same ? el('span', 'gut') : face(m.u.n), body, tools(m)); a.addEventListener('click', (e) => { if (!touch.matches || e.target.closest('button,a,.coin,.ticket')) return; const o = a.classList.contains('on'); document.querySelectorAll('.msg-row.on').forEach((x) => x.classList.remove('on')); a.classList.toggle('on', !o); }); return a;
 }
 function drawRx(box, m) { box.replaceChildren(...Object.entries(m.rx || {}).map(([e, l]) => { const b = btn(e + ' ' + l.length, () => react(m, e), ''); b.setAttribute('aria-pressed', l.includes(D.me.id)); return b; })); }
@@ -61,6 +62,10 @@ function more(m) {
   const mine = m.u.id === D.me.id, box = el('div', 'stack'), d = dialog(m.u.n, box), doIt = (n, path, b, okText) => btn(n, async () => { const r = await post(path, b); d.close(); act.toast(r.error || okText); });
   if (!m.u.g) box.append(btn('See their record', () => { d.close(); act.who(m.u.n); })); if (m.t) box.append(btn('Copy text', () => { navigator.clipboard.writeText(m.t).then(() => act.toast('Copied'), () => {}); d.close(); }));
   if (!mine && m.u.id !== 'site') box.append(doIt('Report', 'report', { id: m.id }, 'Reported. Thank you.')); if ((mine || runs(m.c)) && m.k !== 'call') box.append(doIt('Remove message', 'remove', { id: m.id }, 'Removed')); else if (m.k === 'call') box.append(el('p', 'dim', 'Calls can\u2019t be removed, by anybody.'));
+  if (m.pic && D.me.mod && !mine) {
+    const sure = (n, ask, what, ok) => { const b = btn(n, async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = ask; return; } const r = await post('picmod', { id: m.id, what }); d.close(); act.toast(r.error || ok); }, 'b bad'); return b; };
+    box.append(sure('Delete picture and ban them', 'Ban them and erase all their pictures?', 'ban', 'Deleted and banned'), sure('Child abuse: lock it away', 'Hide it from everybody, keep it as evidence, and ban them?', 'lock', 'Locked away. Tell the admin now, it has to be reported.'));
+  }
   if (runs(m.c) && !mine && /^[ug]/.test(m.u.id)) box.append(doIt('Mute for 10 minutes', 'hush', { room: m.c, uid: m.u.id, s: 600 }, 'Muted'), doIt('Mute for a day', 'hush', { room: m.c, uid: m.u.id, s: 86400 }, 'Muted'), doIt('Unmute', 'hush', { room: m.c, uid: m.u.id, s: 0 }, 'Unmuted'));
 }
 function arrived(m) {
@@ -91,9 +96,9 @@ box.addEventListener('keydown', (e) => {
 });
 $('slash').addEventListener('click', () => { if (!box.value) box.value = '/'; box.focus(); menu(); });
 let sending = false; async function send() {
-  const t = box.value.trim(), c = /^\/(launch|top|hot|help)\b/i.exec(t); if (!t || sending) return; if (c) { box.value = ''; $('cmds').hidden = true; grow(); return local(c[1].toLowerCase()); }
-  sending = true; $('send').disabled = true; $('err').textContent = /^\/(ca|call|c|coin)\b/i.test(t) ? 'Looking it up\u2026' : ''; const r = await post('say', { room: S.room, text: t, re: S.re ? S.re.id : undefined }); sending = false; $('send').disabled = false; $('err').textContent = '';
-  if (r.error) { if (r.join) return act.join(r.error); $('err').textContent = r.error; return; } if (box.value.trim() === t) box.value = ''; $('cmds').hidden = true; quote(null); grow(); if (r.call) act.toast('Called. It\u2019s on your record now.');
+  const t = box.value.trim(), c = /^\/(launch|top|hot|help)\b/i.exec(t); if ((!t && !hasPic()) || sending) return; if (c) { box.value = ''; $('cmds').hidden = true; grow(); return local(c[1].toLowerCase()); }
+  sending = true; $('send').disabled = true; $('err').textContent = /^\/(ca|call|c|coin)\b/i.test(t) ? 'Looking it up\u2026' : hasPic() ? 'Sending the picture\u2026' : ''; const room = S.room, up = hasPic() ? await sendPic() : null, r = up && up.error ? up : await post('say', { room, text: t, pic: up ? up.id : undefined, re: S.re ? S.re.id : undefined }); sending = false; $('send').disabled = false; $('err').textContent = '';
+  if (r.error) { if (r.join) return act.join(r.error); $('err').textContent = r.error; return; } if (up) dropPic(); if (box.value.trim() === t) box.value = ''; $('cmds').hidden = true; quote(null); grow(); if (r.call) act.toast('Called. It\u2019s on your record now.');
 }
 $('compose').addEventListener('submit', (e) => { e.preventDefault(); send(); });
 act.say = (t, now) => { closeSheets(); box.value = t; grow(); if (now) send(); else { box.focus(); $('err').textContent = 'Add why if you like, then send. A call can\u2019t be undone.'; } };
@@ -140,7 +145,7 @@ let es = null; function connect() {
   if (es) es.close(); let late = 0;
   es = listen({
     async hello(h) { clearTimeout(late); $('off').hidden = true; if (S.build && h.build !== S.build && !box.value) return location.reload(); S.build = h.build; if (h.seq !== S.seq) { const s = await get('/api/start'); if (!s.error) { voice.state(s.voice); S.rooms = s.rooms; unreadFrom(); } S.logs = {}; if (S.room) { await load(S.room); draw(); } S.seq = h.seq; drawRooms(); } },
-    msg: arrived, gone(g) { const m = find(g.id, g.c); if (m) { Object.assign(m, { x: g.x, t: undefined, k: undefined, mint: undefined }); swap(g.id, g.c); } }, back(m) { const l = S.logs[m.c], i = l ? l.list.findIndex((x) => x.id === m.id) : -1; if (i >= 0) { l.list[i] = m; swap(m.id, m.c); } },
+    pics: (p) => picState(p.on), msg: arrived, gone(g) { const m = find(g.id, g.c); if (m) { Object.assign(m, { x: g.x, pic: undefined, t: undefined, k: undefined, mint: undefined }); swap(g.id, g.c); } }, back(m) { const l = S.logs[m.c], i = l ? l.list.findIndex((x) => x.id === m.id) : -1; if (i >= 0) { l.list[i] = m; swap(m.id, m.c); } },
     rx(r) { const m = find(r.id, r.c); if (m) { m.rx = r.rx; const e = $('m' + r.id); if (e) drawRx(e.querySelector('.rx'), m); if (stick) down(); } },
     rooms(l) { S.rooms = l; if (S.room && !roomOf(S.room)) { act.toast('That room was closed.'); go('lobby'); } drawRooms(); drawHead(); }, coins(d) { d.coins.forEach((c) => { D.coins[c.mint] = { ...D.coins[c.mint], ...c }; }); d.calls.forEach((c) => { D.calls[c.id] = c; }); Object.assign(D.votes, d.votes || {}); redraw(); }, votes(v) { D.votes[v.mint] = v; redraw(); }, voice: voice.state, online: here, notice,
   }); es.onerror = () => { clearTimeout(late); late = setTimeout(() => { $('off').hidden = false; }, 2500); if (es.readyState === 2) setTimeout(connect, 4000); };
@@ -152,7 +157,7 @@ addEventListener('popstate', () => { const m = /^\/r\/([a-z0-9-]+)/.exec(locatio
 
 (async () => {
   const s = await get('/api/start'); if (s.error) { log.replaceChildren(el('div', 'empty', el('p', '', s.error), btn('Try again', () => location.reload()))); return; }
-  Object.assign(S, { rooms: s.rooms, react: s.react, hosts: s.hosts, build: s.build, launching: s.launching }); S.seq = Math.max(0, ...s.rooms.map((r) => r.last)); $('launch').hidden = !s.launching; $('support').hidden = !s.support; $('support').onclick = () => { closeSheets(); support(s.support); }; here(s.online); if (s.demo) $('demo').hidden = false; setMe(s.me); voice.start(s.voice, s.build); notice(s.notice);
+  Object.assign(S, { rooms: s.rooms, react: s.react, hosts: s.hosts, build: s.build, launching: s.launching }); S.seq = Math.max(0, ...s.rooms.map((r) => r.last)); $('launch').hidden = !s.launching; $('support').hidden = !s.support; $('support').onclick = () => { closeSheets(); support(s.support); }; here(s.online); if (s.demo) $('demo').hidden = false; setMe(s.me); voice.start(s.voice, s.build); picState(s.pics); notice(s.notice);
   const p = location.pathname, m = /^\/(r|coin|u|call)\/([^/]+)/.exec(p); unreadFrom(); await go(m && m[1] === 'r' ? m[2] : m ? 'lobby' : p === '/' ? mem.get('room', 'lobby') : 'lobby', false); connect();
   if (m && m[1] === 'coin') panel('coin', m[2], false); else if (m && m[1] === 'u') panel('who', m[2], false); else if (m && m[1] === 'call') { const c = D.calls[m[2]] || ((await get('/api/callers')).recent || []).find((x) => String(x.id) === m[2]); if (c) panel('coin', c.mint, false); else if (wide.matches) panel('moving'); } else if (wide.matches) panel('moving');
 })();

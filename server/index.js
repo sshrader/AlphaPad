@@ -15,8 +15,9 @@ const { makeMarket } = require('./market');
 const { makeCalls, RANKED } = require('./calls');
 const { makeVisitors } = require('./visitors');
 const { makeVoice, POLL } = require('./voice');
+const { makePics, BYTES } = require('./pics');
 const { makeDemo } = require('./demo');
-const { env, cfg, rpcUrl, venueOf, limited, clientIp, send, jsonBody, baseUrl, hostOf, guardAdmin, loadBook, esc, on, store, PUBLIC, DIST, META_DIR, IMG_DIR, DATA_DIR, SECRET, B58_RE } = core;
+const { env, cfg, rpcUrl, venueOf, limited, clientIp, send, readBody, jsonBody, baseUrl, hostOf, guardAdmin, loadBook, esc, on, store, PUBLIC, DIST, META_DIR, IMG_DIR, DATA_DIR, SECRET, B58_RE } = core;
 
 const PORT = Number(process.env.PORT) || 3000, TEST = process.env.NODE_ENV === 'test', log = (...a) => { if (!TEST) console.log(...a); };
 const DEMO = on('DEMO') && cfg().cluster !== 'mainnet', PRE = DEMO ? 'demo-' : '', HOUR = 3600000;
@@ -54,7 +55,7 @@ function extra(mint) {
 }
 const market = makeMarket({ rpc: (m, p) => call(mainRpc(), m, p), rpcUrl: mainRpc, fetchJson, extra, onCoins: moved });
 function moved(coins) { const ch = []; for (const c of coins) for (const x of K.price(c)) ch.push(callView(x)); if (ch.length) dirty.add('calls'); cast('coins', { coins, calls: ch }); }
-function save() { for (const k of [...dirty]) { dirty.delete(k); if (k.startsWith('chat:')) { const id = k.slice(5), d = R.dump(id); if (d) chat(id).write(d); else chat(id).drop(); } else if (k === 'voice') voiceStore.write(voice.S); else keep[k].write({ people: P, rooms: R, calls: K }[k].S); } }
+function save() { for (const k of [...dirty]) { dirty.delete(k); if (k.startsWith('chat:')) { const id = k.slice(5), d = R.dump(id); if (d) chat(id).write(d); else chat(id).drop(); } else if (k === 'voice') voiceStore.write(voice.S); else if (k === 'pics') picStore.write(pics.S); else keep[k].write({ people: P, rooms: R, calls: K }[k].S); } }
 
 /* ---------- everybody listening ---------- */
 const streams = new Set(), perIp = new Map();
@@ -106,16 +107,18 @@ function show(m) { if (!m.mint) return; cast('coins', { votes: { [m.mint]: tally
 /* ---------- saying things ---------- */
 const NOCOIN = 'No Solana coin with a market at that address. Check that you copied the whole thing. A brand new coin can take a minute to show up.';
 async function say(req, res, u, b) {
+  const pic = b.pic === undefined ? null : pics.take(u, String(b.pic)); if (b.pic !== undefined && (!pic || !pics.S.on)) return send(res, 400, { error: 'That picture isn\u2019t here any more. Add it again.' });
   const room = String(b.room || ''), mod = R.rules(u, room), raw = String(b.text || ''), cmd = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(raw.trim()), re = b.re ? R.quote(b.re, room) : null;
   const what = cmd && cmd[1].toLowerCase(), rest = ((cmd && cmd[2]) || '').trim();
   if (cmd && !['ca', 'call', 'c', 'coin'].includes(what)) return send(res, 400, { error: 'There\u2019s no /' + what.slice(0, 20) + ' command. Type /help to see them all.' });
   if (cmd && what === 'call' && u.guest) return send(res, 401, { error: 'Calls go on your record, so you need a username first.', join: true });
+  if (cmd && pic) return send(res, 400, { error: 'Send the picture on its own, without a command.' });
   const mint = findMint(raw); if (cmd && !mint) return send(res, 400, { error: /^\$?[a-z0-9]{1,12}$/i.test(rest) ? 'Use the coin\u2019s address. Anybody can copy a ticker.' : 'Add the coin\u2019s address, like /' + what + ' 7xKX\u2026' });
-  const ok = R.may(u, room, raw, mod); if (ok.error) return send(res, ok.wait ? 429 : 400, { error: ok.error });
+  const bare = pic && !raw.trim(), ok = R.may(u, room, bare ? 'picture' : raw, mod); if (ok.error) return send(res, ok.wait ? 429 : 400, { error: ok.error });
   if (!cmd) {
-    const m = { u: tag(u), t: ok.text, ...(re ? { re } : {}) };
-    if (mint && !limited('coin:' + clientIp(req), 200)) { const c = await coinOf(mint).catch(() => null); if (c && c.s) { m.mint = c.mint; talk(c.mint); } }
-    show(m); const x = R.add(room, m); if (!x) return send(res, 404, { error: 'That room is gone.' }); return send(res, 200, { ok: true, id: x.id });
+    const m = { u: tag(u), t: bare ? '' : ok.text, ...(pic ? { pic } : {}), ...(re ? { re } : {}) };
+    if (mint && !bare && !limited('coin:' + clientIp(req), 200)) { const c = await coinOf(mint).catch(() => null); if (c && c.s) { m.mint = c.mint; talk(c.mint); } }
+    show(m); const x = R.add(room, m); if (!x) return send(res, 404, { error: 'That room is gone.' }); if (pic) pics.sent(pic.id, x); return send(res, 200, { ok: true, id: x.id });
   }
   if (limited('coin:' + clientIp(req), 200)) return send(res, 429, { error: 'That\u2019s a lot of coins. Give it a while.' });
   let c; try { c = await coinOf(mint); } catch (e) { return send(res, 502, { error: 'The price service didn\u2019t answer. Try again in a moment.' }); } if (!c || !c.s) return send(res, 404, { error: NOCOIN });
@@ -140,7 +143,7 @@ const launch = require('./launch')({
 const noticeStore = store('notice.json'), visitors = makeVisitors({ file: path.join(DATA_DIR, 'visitors.json'), secret: SECRET });
 function start(req, res) {
   let u = session(req), h = {}; if (!u) { if (limited('guest:' + clientIp(req), 200)) return send(res, 429, { error: 'Too many new guests from this address. Try again later.' }); u = P.guest(); h = setCookie(req, P.cookie(u)); } visitors.seen(crypto.createHash('sha256').update(u.id).digest('hex').slice(0, 24), true);
-  const n = noticeStore.read(); send(res, 200, { me: me(u), rooms: R.rooms(), react: REACT, hosts: HOSTS, voice: voice.state(), online: here(), members: P.count(), cluster: cfg().cluster, launching: launch.publicOn(), support: core.supportWallet() ? { to: core.supportWallet(), cluster: cfg().cluster, devnetProxy: cfg().cluster === 'devnet' && !!core.devnetRpc() } : null, notice: n && Date.now() - n.at < 6 * HOUR ? n : null, demo: DEMO, now: Date.now(), build: BUILD }, h);
+  const n = noticeStore.read(); send(res, 200, { me: me(u), rooms: R.rooms(), react: REACT, hosts: HOSTS, voice: voice.state(), pics: pics.S.on, online: here(), members: P.count(), cluster: cfg().cluster, launching: launch.publicOn(), support: core.supportWallet() ? { to: core.supportWallet(), cluster: cfg().cluster, devnetProxy: cfg().cluster === 'devnet' && !!core.devnetRpc() } : null, notice: n && Date.now() - n.at < 6 * HOUR ? n : null, demo: DEMO, now: Date.now(), build: BUILD }, h);
 }
 function roomApi(req, res, id, q) { if (!R.room(id)) return send(res, 404, { error: 'That room is gone.' }); const l = R.list(id, Number(q.get('before')) || 0), d = dress(l); Object.keys(d.votes).slice(-40).forEach(market.want); send(res, 200, { msgs: l, ...d, seq: R.S.seq }); }
 async function coinApi(req, res, a) {
@@ -154,6 +157,19 @@ function whoApi(req, res, n) {
 async function movingApi(req, res) {
   if (demo) return send(res, 200, { list: Object.values(demo.coins).sort((a, b) => b.v1 - a.v1), from: 'example' }); const l = await market.trending(); send(res, 200, { list: l.map(market.look).filter((c) => c && c.mc), here: market.active().map(market.look).filter((c) => c && c.mc).slice(0, 10), from: 'GeckoTerminal' });
 }
+
+const picStore = store(PRE + 'pics.json'), pics = makePics({ dir: path.join(DATA_DIR, PRE + 'media'), saved: picStore.read(), onSave: () => dirty.add('pics'), message: (id) => R.get(id) });
+async function addPic(req, res) {
+  const u = session(req); if (!u) return send(res, 401, { error: 'Reload the page.', reload: true }); const s = P.stopped(u, ipKey(req)) || pics.may(u); if (s) return send(res, 403, { error: s }); if (limited('pic:' + u.id, 30) || limited('pic:' + clientIp(req), 60)) return send(res, 429, { error: 'That\u2019s a lot of pictures. Give it a while.' });
+  if (!/^image\/jpeg$/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'That picture couldn\u2019t be read. Try another one.' }); let b; try { b = await readBody(req, BYTES, true); } catch (e) { return e.status ? send(res, 413, { error: 'That picture is too big.' }) : undefined; } const r = pics.put(u, b); send(res, r.error ? 400 : 200, r);
+}
+const jpeg = (res, f, more) => { let b; try { b = fs.readFileSync(f); } catch (e) { return send(res, 404, 'Not found'); } res.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Robots-Tag': 'noindex', ...more }); res.end(b); };
+const dropPic = (m) => { if (m && m.pic) { pics.erase(m.pic.id); delete m.pic; } };
+const ban = (u) => { P.mute(u.id, 36500 * 24 * HOUR); voice.drop(u.id).catch(() => {}); };
+// Take a picture down for good. With `out`, its poster is banned and all their other pictures go too.
+function killPic(id, out) { const p = pics.get(id); if (!p) return { error: 'That picture is gone already.' }; const u = P.get(p.uid); if (out && u && u.role === 'mod') return { error: 'That\u2019s a moderator. Take that away from them first.' }; for (const q of out ? pics.of(p.uid) : [p]) { const m = q.msg && R.get(q.msg); if (m) { const r = R.remove(q.msg, 'mod'); if (!r.error) dropPic(m); } pics.erase(q.id); } if (out && u) ban(u); save(); return { ok: true }; }
+// Child abuse material: nobody can see it from here on, the file is kept, the poster is out, and their other pictures wait for the admin.
+function lockPic(id, by) { const p = pics.get(id); if (!p) return { error: 'That picture is gone already.' }; const m = p.msg && R.get(p.msg), u = P.get(p.uid); pics.lock(id, by, m && m.t); if (m) { const r = R.remove(m.id, 'locked'); if (!r.error) { delete m.pic; delete m.t; } } for (const q of pics.of(p.uid)) { pics.hold(q.id); if (q.msg) R.hide(q.msg); } if (u && u.role !== 'mod') ban(u); log('A picture was locked away. See /admin.'); save(); return { ok: true }; }
 
 const voiceStore = store(PRE + 'voice.json');
 const voice = makeVoice({ env, saved: voiceStore.read(), onSave: () => dirty.add('voice'), cast: (k, d) => cast(k, d), person: (id) => P.get(id), blocked: (id) => { const u = P.get(id); return !!u && !!P.stopped(u, ''); }, log });
@@ -180,8 +196,9 @@ const acts = {
   say,
   async vote(req, res, u, b) { const c = market.look(String(b.mint || '')); if (!c) return send(res, 404, { error: NOCOIN }); if (limited('vote:' + u.id, 200) || (u.guest && limited('gvote:' + clientIp(req), 60))) return send(res, 429, { error: 'Slow down a little.' }); K.vote(u, c.mint, b.v, b.v === 'in' && !u.guest && await holds(u, c.mint)); dirty.add('calls'); const t = tallyFor(c.mint); cast('votes', t); send(res, 200, { ok: true, votes: t }); },
   react(req, res, u, b) { if (limited('rx:' + u.id, 600)) return send(res, 429, { error: 'Slow down a little.' }); const r = R.react(u, b.id, b.e); send(res, r.error ? 404 : 200, r); },
-  report(req, res, u, b) { if (limited('rep:' + clientIp(req), 30)) return send(res, 429, { error: 'Thanks. That\u2019s enough reports for now.' }); const r = R.report({ id: u.guest ? ipKey(req) : u.id }, b.id, b.why); send(res, r.error ? 404 : 200, r); },
-  remove(req, res, u, b) { const m = R.get(b.id); if (!m) return send(res, 404, { error: 'That message is gone.' }); const own = m.u && m.u.id === u.id, mod = R.rules(u, m.c); if (!own && !mod) return send(res, 403, { error: 'That isn\u2019t yours to remove.' }); const r = R.remove(b.id, own ? 'self' : 'mod'); send(res, r.error ? 400 : 200, r.error ? r : { ok: true }); },
+  report(req, res, u, b) { if (limited('rep:' + clientIp(req), 30)) return send(res, 429, { error: 'Thanks. That\u2019s enough reports for now.' }); const r = R.report({ id: u.guest ? ipKey(req) : u.id }, b.id, b.why), m = R.get(b.id); if (m && m.x === 'reported' && m.pic) pics.hold(m.pic.id); send(res, r.error ? 404 : 200, r); },
+  remove(req, res, u, b) { const m = R.get(b.id); if (!m) return send(res, 404, { error: 'That message is gone.' }); const own = m.u && m.u.id === u.id, mod = R.rules(u, m.c); if (!own && !mod) return send(res, 403, { error: 'That isn\u2019t yours to remove.' }); if (m.x === 'reported' && u.role !== 'mod') return send(res, 403, { error: 'A moderator is looking at that one.' }); const r = R.remove(b.id, own ? 'self' : 'mod'); if (!r.error) dropPic(m); send(res, r.error ? 400 : 200, r.error ? r : { ok: true }); },
+  picmod(req, res, u, b) { if (u.role !== 'mod') return send(res, 403, { error: 'Only moderators can do that.' }); const m = R.get(b.id), id = m && !m.x && m.pic && m.pic.id; if (!id) return send(res, 404, { error: 'That picture is gone already.' }); const r = b.what === 'lock' ? lockPic(id, u.n) : b.what === 'ban' ? killPic(id, true) : { error: 'Nothing to do.' }; send(res, r.error ? 400 : 200, r); },
   hush(req, res, u, b) { // a room's owner mutes in the room, a site mod everywhere
     const id = String(b.uid || ''), t = P.get(id), ms = HUSH[b.s]; if (ms === undefined || !/^[ug][0-9a-f]+$/.test(id)) return send(res, 400, { error: 'Nobody to mute.' }); if (u.guest || (t && t.role === 'mod') || id === u.id) return send(res, 403, { error: 'You can\u2019t mute them.' });
     if (u.role === 'mod') { P.mute(id, ms); if (ms) voice.drop(id).catch(() => {}); return send(res, 200, { ok: true }); } if (!R.rules(u, String(b.room))) return send(res, 403, { error: 'Only the owner of this room can do that.' }); const r = R.hush(String(b.room), id, ms); send(res, r.error ? 404 : 200, r);
@@ -205,11 +222,16 @@ const admin = {
   },
   visitors(req, res) { send(res, 200, { ok: true, now: streams.size, ...visitors.stats() }); },
   notice(req, res, b) { const t = String(b.text || '').replace(/\s+/g, ' ').trim(); if (!t) { noticeStore.drop(); cast('notice', null); return send(res, 200, { ok: true }); } if (t.length > 200 || /[<>]/.test(t)) return send(res, 400, { error: 'Up to 200 characters, without < or >.' }); const m = { id: Date.now(), text: t, at: Date.now() }; noticeStore.write(m); cast('notice', m); send(res, 200, { ok: true }); },
-  message(req, res, b) { const r = b.what === 'restore' ? R.restore(b.id) : b.what === 'keep' ? (R.S.reports = R.S.reports.filter((x) => x.id !== Number(b.id)), { ok: true }) : R.remove(b.id, 'mod'); dirty.add('rooms'); send(res, r.error ? 400 : 200, r.error ? r : { ok: true }); },
+  message(req, res, b) { const m = R.get(b.id), r = b.what === 'restore' ? R.restore(b.id) : b.what === 'keep' ? (R.S.reports = R.S.reports.filter((x) => x.id !== Number(b.id)), { ok: true }) : R.remove(b.id, 'mod'); if (!r.error && m && m.pic) { if (b.what === 'restore') pics.free(m.pic.id); else if (b.what !== 'keep') dropPic(m); } dirty.add('rooms'); send(res, r.error ? 400 : 200, r.error ? r : { ok: true }); },
   person(req, res, b) {
     const u = P.byName(b.name) || P.get(String(b.uid || '')); if (!u) return send(res, 404, { error: 'Nobody has that name.' });
     if (b.what === 'mod' || b.what === 'unmod') { if (u.guest) return send(res, 400, { error: 'Guests can\u2019t be mods.' }); u.role = b.what === 'mod' ? 'mod' : ''; dirty.add('people'); } else P.mute(u.id, { mute: 24 * HOUR, ban: 36500 * 24 * HOUR, free: 0 }[b.what] || 0); if (P.stopped(u, '')) voice.drop(u.id).catch(() => {}); save(); send(res, 200, { ok: true });
   },
+  pics(req, res, b) {
+    const id = String(b.id || ''); let r = { ok: true }; if (b.what === 'on' || b.what === 'off') { pics.S.on = b.what === 'on'; dirty.add('pics'); save(); cast('pics', { on: pics.S.on }); } else if (b.what === 'delete') r = killPic(id); else if (b.what === 'ban') r = killPic(id, true); else if (b.what === 'lock') r = lockPic(id, 'admin'); if (r.error) return send(res, 400, r);
+    send(res, 200, { ok: true, on: pics.S.on, list: pics.list(), mb: Math.round(pics.size() / 1048576), locked: pics.S.locked.map((l) => ({ id: l.id, n: l.n, at: l.at, room: l.room, by: l.by, lockedAt: l.lockedAt })), folder: path.join(DATA_DIR, PRE + 'media', 'locked') });
+  },
+  picfile(req, res, b) { const f = pics.file(String(b.id || '')); return f ? jpeg(res, f, { 'Cache-Control': 'no-store' }) : send(res, 404, { error: 'That picture is gone.' }); },
   async voice(req, res, b) { send(res, 200, await voice.power(!!b.on)); },
   room(req, res, b) { const r = b.what === 'close' ? R.close(String(b.id)) : R.open(null, b.name, b.about, true); send(res, r.error ? 400 : 200, r.error ? r : { ok: true }); },
 };
@@ -240,7 +262,7 @@ function callCard(req, res, id) { const c = K.get(id); if (!c) return siteCard(r
 
 const POSTS = {};
 for (const [k, pub] of [['launch', true], ['admin', false]]) Object.assign(POSTS, { ['/api/' + k + '/challenge']: (q, r) => launch.challenge(q, r, pub), ['/api/' + k + '/reserve']: (q, r) => launch.reserve(q, r, pub), ['/api/' + k + '/metadata']: (q, r) => launch.createMetadata(q, r, pub), ['/api/' + k + '/launched']: (q, r) => launch.launched(q, r, pub), ['/api/' + k + '/release']: (q, r) => launch.releaseHold(q, r, pub) });
-Object.assign(POSTS, { '/api/launch/state': launch.publicLaunchState, '/api/admin/attach': launch.adminAttach, '/api/admin/remove': launch.adminRemove });
+Object.assign(POSTS, { '/api/pic': addPic, '/api/launch/state': launch.publicLaunchState, '/api/admin/attach': launch.adminAttach, '/api/admin/remove': launch.adminRemove });
 for (const k of Object.keys(auth)) POSTS['/api/auth/' + k] = async (req, res) => { const b = await jsonBody(req, res, 2048); if (b) await auth[k](req, res, b); };
 for (const k of Object.keys(acts)) POSTS['/api/' + k] = async (req, res) => { const b = await jsonBody(req, res, 4096); if (!b) return; const u = session(req); if (!u) return send(res, 401, { error: 'Reload the page.', reload: true }); const s = QUIET.has(k) ? null : P.stopped(u, ipKey(req)); if (s) return send(res, 403, { error: s }); await acts[k](req, res, u, b); };
 for (const k of Object.keys(admin)) POSTS['/api/admin/' + k] = async (req, res) => { if (!guardAdmin(req, res)) return; const b = await jsonBody(req, res, 4096); if (b) await admin[k](req, res, b); };
@@ -277,6 +299,7 @@ const server = http.createServer(async (req, res) => {
     if ((m = /^\/(launch|pad|voice|launchpage|office|plain)\.js$/.exec(p))) return fs.existsSync(path.join(DIST, m[1] + '.js')) ? file(req, res, path.join(DIST, m[1] + '.js'), url.searchParams.get('b') === BUILD ? { 'Cache-Control': 'public, max-age=604800, immutable' } : {}) : send(res, 404, 'Not built yet. Run npm run build.');
     if ((m = /^\/(pad\.css|favicon\.svg|fonts\/[a-z0-9-]+\.woff2|fonts\/LICENSES\.txt)$/.exec(p))) return file(req, res, path.join(PUBLIC, m[1]), /^fonts/.test(m[1]) ? { 'Cache-Control': 'public, max-age=604800' } : {});
     if ((m = /^\/metadata\/([a-f0-9]{16})\.json$/.exec(p))) return file(req, res, path.join(META_DIR, m[1] + '.json'), { 'Access-Control-Allow-Origin': '*' });
+    if ((m = /^\/pic\/([a-f0-9]{32})\.jpg$/.exec(p))) { const f = session(req) && !/^cross-site$/.test(req.headers['sec-fetch-site'] || '') && pics.open(m[1]); return f ? jpeg(res, f, { 'Cache-Control': 'private, max-age=60' }) : send(res, 404, 'Not found'); }
     if ((m = /^\/images\/([a-f0-9]{16})\.png$/.exec(p))) return file(req, res, path.join(IMG_DIR, m[1] + '.png'), { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=86400' });
     return send(res, 404, 'Not found');
   } catch (e) {
@@ -288,10 +311,10 @@ const server = http.createServer(async (req, res) => {
 /* ---------- the clock ---------- */
 async function refresh() { if (demo) return moved(demo.step()); await market.refresh(K.following()); }
 const every = (fn, ms) => setInterval(() => { Promise.resolve().then(fn).catch((e) => log(e.message)); }, ms).unref();
-if (!TEST) { every(refresh, DEMO ? 5000 : 30000); } every(save, 4000); if (!TEST) { every(() => voice.tick(), POLL); voice.soon(1500); } every(() => visitors.save(), 60000);
+if (!TEST) { every(refresh, DEMO ? 5000 : 30000); } every(save, 4000); if (!TEST) { every(() => voice.tick(), POLL); voice.soon(1500); } every(() => visitors.save(), 60000); every(() => pics.sweep(), 5 * 60000);
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { save(); visitors.save(); } catch (e) { console.error(e); } process.exit(0); });
 if (require.main === module) server.listen(PORT, '0.0.0.0', () => {
   console.log('AlphaPad on ' + PORT + ', launching on ' + cfg().cluster + ', data in ' + DATA_DIR + (DEMO ? ', with example talk' : ''));
   if (core.adminOpen()) console.warn('ADMIN_OPEN is on: the office accepts any password.'); else if (!env('ADMIN_TOKEN')) console.log('ADMIN_TOKEN is not set: the office is locked.');
 });
-module.exports = server; module.exports._ = { voice, P, R, K, market, refresh, save, ours };
+module.exports = server; module.exports._ = { voice, pics, P, R, K, market, refresh, save, ours };
