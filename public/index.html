@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<!--HEAD-->
+<meta name="theme-color" content="#0f1420">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/pad.css?b=%B%">
+</head>
+<body class="chat">
+<nav id="side" aria-label="Rooms">
+  <div class="bind"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2448f0"/><path d="m7 21 7-7 4 4 7-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>AlphaPad</a><button type="button" class="x only-small" id="sclose">Close</button></div>
+  <div class="scroll"><div id="official" class="rooms"></div><h2>Members&rsquo; rooms</h2><div id="members" class="rooms"></div><button type="button" class="b small" id="newroom">Open a room</button></div>
+  <div class="foot"><a class="b main" href="/launch" id="launch">Launch a coin</a><p><span id="online"></span> <button type="button" class="lk" id="help">How it works</button></p></div>
+</nav>
+<main id="chat">
+  <header class="bar"><button type="button" class="b small only-small" id="menu">Rooms<i id="dot" hidden></i></button><div class="ttl"><h1 id="rname">AlphaPad</h1><p id="rabout"></p></div><button type="button" class="b small" id="rset" hidden>Settings</button><button type="button" class="b small only-mid" id="coins">Coins</button><button type="button" id="me" class="mebtn"></button></header>
+  <p id="notice" class="notice" hidden></p><p id="demo" class="notice soft" hidden>You&rsquo;re looking at examples. These people and coins aren&rsquo;t real.</p>
+  <div id="log" role="log" aria-label="Messages" tabindex="0"></div>
+  <button type="button" id="newer" class="b small" hidden>New messages below</button>
+  <p id="off" class="notice soft" hidden>Connection lost. Trying again&hellip;</p>
+  <form id="compose" autocomplete="off">
+    <div id="cmds" hidden></div>
+    <div id="re" hidden><span id="retext"></span><button type="button" class="lk" id="reoff">Cancel</button></div>
+    <p id="err" role="status"></p>
+    <div class="line"><button type="button" id="slash" aria-label="Commands">/</button><textarea id="say" rows="1" maxlength="500" aria-label="Message" enterkeyhint="send"></textarea><button type="submit" class="b main" id="send">Send</button></div>
+    <p class="under"><span id="hint"></span> <button type="button" class="lk" id="pick" hidden>Pick a username</button></p>
+  </form>
+</main>
+<aside id="panel" aria-label="Coins and callers"><div id="ptabs"><button type="button" data-k="moving">Moving now</button><button type="button" data-k="callers">Top callers</button><button type="button" class="x only-mid" id="pclose">Close</button></div><div id="pbody"></div></aside>
+<div id="veil" hidden></div><p id="toast" role="status" hidden></p>
+<script src="/pad.js?b=%B%"></script>
+</body></html>

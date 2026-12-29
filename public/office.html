@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--HEAD-->
+<meta name="theme-color" content="#0f1420">
+<link rel="stylesheet" href="/pad.css?b=%B%">
+</head>
+<body class="page">
+<header class="bind"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2448f0"/><path d="m7 21 7-7 4 4 7-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>AlphaPad</a><nav><a href="/">Chat</a></nav></header>
+<main><h1>The office</h1><p id="msg" class="msg" role="status"></p>
+<form id="in" class="stack" hidden><label>Admin password<input type="password" id="tok" autocomplete="current-password"></label><button class="b main">Open</button></form>
+<div id="office" class="stack" hidden><p id="sum"></p><div id="warn"></div><p class="dim">Visitors: <span id="vis"></span></p>
+<h2>Reports</h2><div id="reports"></div>
+<h2>Notice to everybody</h2><form id="nform" class="inline"><label>Text<input type="text" id="ntext" maxlength="200"></label><button class="b main">Post</button></form><p class="dim">It shows for six hours. Post an empty one to clear it.</p>
+<h2>People</h2><form id="pform" class="inline"><label>Username<input type="text" id="pname"></label><label>Action<select id="pwhat"><option value="mod">Make a mod</option><option value="mute">Mute for a day</option><option value="ban">Ban</option><option value="free">Let back in</option></select></label><button class="b main">Apply</button></form><div id="people"></div>
+<h2>Rooms</h2><form id="rform" class="inline"><label>Name<input type="text" id="roname" maxlength="24"></label><label>What it&rsquo;s for<input type="text" id="roabout" maxlength="100"></label><button class="b main">Open an official room</button></form><div id="rooms"></div>
+<h2>Launched here</h2><div id="coins"></div></div></main><span id="wbtn" hidden></span>
+<script src="/office.js?b=%B%"></script></body></html>
