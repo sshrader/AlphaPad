@@ -8,6 +8,7 @@ One place to talk about Solana coins: live rooms, instant coin lookups, calls wi
 - **`/ca <address>`** posts a coin's market cap, volume, liquidity, price changes, age and safety checks. Pasting an address works too.
 - **`/call <address> why`** stamps the market cap and follows the coin for two weeks. Calls can't be edited or deleted by anybody. Members only.
 - **I'm in, Watching, Passing** on every coin. A linked wallet that holds the coin is shown as holding it.
+- **Trading floor** is one live voice room. Anybody can listen, members can talk, everybody joins muted, and calls made in the chat pop up for people in it. Hidden until it's set up.
 - **`/launch`** launches a coin on pump.fun or Raydium LaunchLab from the person's own wallet and calls it out in the chat, always marked as theirs.
 - **`/top`** shows the best callers, by the middle result of their calls. **`/hot`** shows the most traded coins of the last hour.
 
@@ -32,6 +33,16 @@ Run **one** replica. Live messages are passed around in memory, so two copies wo
 | `PUBLIC_LAUNCH` | `off` stops launches |
 | `PUBLIC_URL` | Your address, if previews show the wrong one |
 | `DEMO` | `1` fills the chat with marked examples, for trying it out. Ignored on mainnet |
+
+## Turn on voice
+
+1. Make a free project at [LiveKit Cloud](https://livekit.com).
+2. In its settings, make an API key.
+3. In Railway, add `LIVEKIT_URL` (starts with `wss://`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Keep the secret out of the repo and out of chats.
+
+LiveKit's free plan counts one person connected for a minute as one minute, listeners included, and gave 5,000 a month in December 2026. AlphaPad stops at `VOICE_MINUTES` (4,500 unless you change it) and opens again on the 1st. The count is AlphaPad's own estimate, so check LiveKit's dashboard now and then. To save minutes, voice also closes when one person has been alone for 5 minutes or every mic has been off for 10, and people who haven't touched the page for an hour drop out (three hours with the mic on). At most 50 people fit.
+
+`/admin` shows the minutes used and can close voice. Nothing is recorded.
 
 ## Looking after it
 

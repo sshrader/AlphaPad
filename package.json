@@ -7,10 +7,12 @@
     "build": "node build.mjs",
     "start": "node server/index.js",
     "dev": "npm run build && DEMO=1 ADMIN_OPEN=1 node server/index.js",
-    "test": "node test/chat.test.js && node test/calls.test.js && node test/server.test.js",
+    "test": "node test/chat.test.js && node test/calls.test.js && node test/voice.test.js && node test/server.test.js",
     "test:guard": "esbuild test/guard.test.mjs --bundle --platform=node --outfile=dist/guard.test.cjs --log-level=warning && node dist/guard.test.cjs"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@pump-fun/pump-sdk": "4.3.2",
     "@raydium-io/raydium-sdk-v2": "0.2.87-alpha",
@@ -18,6 +20,7 @@
     "@solana/web3.js": "^1.98.4",
     "bn.js": "^5.2.2",
     "buffer": "^6.0.3",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "livekit-client": "^2.26.3"
   }
 }

@@ -2,6 +2,7 @@
 import { $, el, btn, link, num, clock, theme } from './ui.js';
 import { get, post, listen } from './net.js';
 import { D, act, take, face, coinCard, ticket, votes, redraw, coinRow, coinView, recordView, boardView, callRow } from './coins.js';
+import { voice } from './voice.js';
 import { support } from './support.js';
 import { dialog, field, form, join, account } from './account.js';
 theme();
@@ -9,7 +10,7 @@ const S = { rooms: [], room: null, logs: {}, unread: {}, react: [], hosts: [], r
 let toastT; act.toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 3500); };
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('pad:' + k)) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pad:' + k, JSON.stringify(v)); } catch (e) { /* private window */ } } };
 const roomOf = (id) => S.rooms.find((r) => r.id === id), my = () => D.me && !D.me.guest, runs = (id) => my() && (D.me.mod || (roomOf(id) || {}).by === D.me.id);
-act.join = (why, tab) => join((me) => { setMe(me); act.toast('Signed in as ' + me.n); connect(); }, why, tab);
+act.join = (why, tab) => join((me) => { setMe(me); act.toast('Signed in as ' + me.n); connect(); voice.me(); }, why, tab);
 
 /* ---------- who you are ---------- */
 function setMe(m) { D.me = m; const b = $('me'); b.replaceChildren(face(m.n), el('span', '', m.guest ? 'Join' : m.n)); b.title = m.guest ? 'You\u2019re ' + m.n : 'Your account'; $('hint').textContent = m.guest ? 'You\u2019re ' + m.n + '.' : ''; $('pick').hidden = !m.guest; $('newroom').hidden = false; redraw(); }
@@ -63,6 +64,7 @@ function more(m) {
   if (runs(m.c) && !mine && /^[ug]/.test(m.u.id)) box.append(doIt('Mute for 10 minutes', 'hush', { room: m.c, uid: m.u.id, s: 600 }, 'Muted'), doIt('Mute for a day', 'hush', { room: m.c, uid: m.u.id, s: 86400 }, 'Muted'), doIt('Unmute', 'hush', { room: m.c, uid: m.u.id, s: 0 }, 'Unmuted'));
 }
 function arrived(m) {
+  if (m.k === 'call' && m.c === 'calls' && m.u.id !== D.me.id) voice.called(m);
   const r = roomOf(m.c); if (r) r.last = m.id; S.seq = Math.max(S.seq, m.id); const l = S.logs[m.c]; if (l && l.ok) { if (l.list.some((x) => x.id === m.id)) return; const p = l.list[l.list.length - 1]; l.list.push(m); if (l.list.length > 500) l.list.splice(0, 100);
     if (m.c === S.room) { const s = near() || (m.u && m.u.id === D.me.id), e = log.querySelector('.empty'); if (e) e.remove(); log.append(bubble(m, p)); while (log.children.length > 420) log.firstChild.remove(); if (s) down(); else $('newer').hidden = false; } }
   if (m.c === S.room && !document.hidden) seen(m.c); else { const u = S.unread[m.c] || (S.unread[m.c] = {}); u.n = (u.n || 0) + 1; if (hits(m)) { u.at = 1; } drawRooms(); }
@@ -129,10 +131,10 @@ function notice(n) { $('notice').hidden = !n; $('notice').textContent = n ? n.te
 let es = null; function connect() {
   if (es) es.close(); let late = 0;
   es = listen({
-    async hello(h) { clearTimeout(late); $('off').hidden = true; if (S.build && h.build !== S.build && !box.value) return location.reload(); S.build = h.build; if (h.seq !== S.seq) { const s = await get('/api/start'); if (!s.error) { S.rooms = s.rooms; unreadFrom(); } S.logs = {}; if (S.room) { await load(S.room); draw(); } S.seq = h.seq; drawRooms(); } },
+    async hello(h) { clearTimeout(late); $('off').hidden = true; if (S.build && h.build !== S.build && !box.value) return location.reload(); S.build = h.build; if (h.seq !== S.seq) { const s = await get('/api/start'); if (!s.error) { voice.state(s.voice); S.rooms = s.rooms; unreadFrom(); } S.logs = {}; if (S.room) { await load(S.room); draw(); } S.seq = h.seq; drawRooms(); } },
     msg: arrived, gone(g) { const m = find(g.id, g.c); if (m) { Object.assign(m, { x: g.x, t: undefined, k: undefined, mint: undefined }); swap(g.id, g.c); } }, back(m) { const l = S.logs[m.c], i = l ? l.list.findIndex((x) => x.id === m.id) : -1; if (i >= 0) { l.list[i] = m; swap(m.id, m.c); } },
     rx(r) { const m = find(r.id, r.c); if (m) { m.rx = r.rx; const e = $('m' + r.id); if (e) drawRx(e.querySelector('.rx'), m); if (stick) down(); } },
-    rooms(l) { S.rooms = l; if (S.room && !roomOf(S.room)) { act.toast('That room was closed.'); go('lobby'); } drawRooms(); drawHead(); }, coins(d) { d.coins.forEach((c) => { D.coins[c.mint] = { ...D.coins[c.mint], ...c }; }); d.calls.forEach((c) => { D.calls[c.id] = c; }); Object.assign(D.votes, d.votes || {}); redraw(); }, votes(v) { D.votes[v.mint] = v; redraw(); }, online(o) { $('online').textContent = num(o.n) + ' here now'; }, notice,
+    rooms(l) { S.rooms = l; if (S.room && !roomOf(S.room)) { act.toast('That room was closed.'); go('lobby'); } drawRooms(); drawHead(); }, coins(d) { d.coins.forEach((c) => { D.coins[c.mint] = { ...D.coins[c.mint], ...c }; }); d.calls.forEach((c) => { D.calls[c.id] = c; }); Object.assign(D.votes, d.votes || {}); redraw(); }, votes(v) { D.votes[v.mint] = v; redraw(); }, voice: voice.state, online(o) { $('online').textContent = num(o.n) + ' here now'; }, notice,
   }); es.onerror = () => { clearTimeout(late); late = setTimeout(() => { $('off').hidden = false; }, 2500); if (es.readyState === 2) setTimeout(connect, 4000); };
 }
 function unreadFrom() { const m = mem.get('seen', {}); for (const r of S.rooms) if (r.id !== S.room && m[r.id] && r.last > m[r.id]) S.unread[r.id] = { ...(S.unread[r.id] || {}), n: Math.max(1, (S.unread[r.id] || {}).n || 0) }; else if (!m[r.id]) { m[r.id] = r.last; } mem.set('seen', m); }
@@ -142,7 +144,7 @@ addEventListener('popstate', () => { const m = /^\/r\/([a-z0-9-]+)/.exec(locatio
 
 (async () => {
   const s = await get('/api/start'); if (s.error) { log.replaceChildren(el('div', 'empty', el('p', '', s.error), btn('Try again', () => location.reload()))); return; }
-  Object.assign(S, { rooms: s.rooms, react: s.react, hosts: s.hosts, build: s.build, launching: s.launching }); S.seq = Math.max(0, ...s.rooms.map((r) => r.last)); $('launch').hidden = !s.launching; $('support').hidden = !s.support; $('support').onclick = () => { closeSheets(); support(s.support); }; $('online').textContent = num(s.online) + ' here now'; if (s.demo) $('demo').hidden = false; setMe(s.me); notice(s.notice);
+  Object.assign(S, { rooms: s.rooms, react: s.react, hosts: s.hosts, build: s.build, launching: s.launching }); S.seq = Math.max(0, ...s.rooms.map((r) => r.last)); $('launch').hidden = !s.launching; $('support').hidden = !s.support; $('support').onclick = () => { closeSheets(); support(s.support); }; $('online').textContent = num(s.online) + ' here now'; if (s.demo) $('demo').hidden = false; setMe(s.me); voice.start(s.voice, s.build); notice(s.notice);
   const p = location.pathname, m = /^\/(r|coin|u|call)\/([^/]+)/.exec(p); unreadFrom(); await go(m && m[1] === 'r' ? m[2] : m ? 'lobby' : p === '/' ? mem.get('room', 'lobby') : 'lobby', false); connect();
   if (m && m[1] === 'coin') panel('coin', m[2], false); else if (m && m[1] === 'u') panel('who', m[2], false); else if (m && m[1] === 'call') { const c = D.calls[m[2]] || ((await get('/api/callers')).recent || []).find((x) => String(x.id) === m[2]); if (c) panel('coin', c.mint, false); else if (wide.matches) panel('moving'); } else if (wide.matches) panel('moving');
 })();
