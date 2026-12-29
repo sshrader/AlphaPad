@@ -14,5 +14,5 @@ export function price(v) { if (v == null) return '\u2013'; if (v >= 1) return '$
 export const pct = (v) => (v == null ? '\u2013' : (v > 0 ? '+' : v < 0 ? '\u2212' : '') + (Math.abs(v) >= 1000 ? num(Math.round(Math.abs(v))) : Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)) + '%');
 export const times = (v) => (v == null ? '\u2013' : (v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + 'x');
 export const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-// Dark unless somebody chooses otherwise.
-export function theme(set) { let t = 'dark'; try { if (set) localStorage.setItem('pad:theme', set); t = localStorage.getItem('pad:theme') || 'dark'; } catch (e) { /* private window */ } const light = t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches); if (light) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme; return t; }
+// Steel unless somebody chooses otherwise.
+export function theme(set) { let t = 'steel'; try { if (set) localStorage.setItem('pad:theme', set); t = localStorage.getItem('pad:theme') || t; } catch (e) { /* private window */ } const use = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'steel') : t; if (use === 'light' || use === 'blue') document.documentElement.dataset.theme = use; else delete document.documentElement.dataset.theme; return t; }

@@ -40,6 +40,7 @@ export function coinCard(mint) {
 function chart(c) {
   const N = 'http://www.w3.org/2000/svg', l = c.line || [], s = document.createElementNS(N, 'svg'), W = 400, H = 76, P = 7; s.setAttribute('viewBox', '0 0 ' + W + ' ' + H); s.setAttribute('class', 'trace'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Since the call: peak ' + times(c.peak) + ', now ' + times(c.now));
   const put = (t, a) => { const e = document.createElementNS(N, t); for (const k of Object.keys(a)) e.setAttribute(k, a[k]); s.append(e); }, T = Math.max(1, l.length ? l[l.length - 1][0] : 1), v = l.map((p) => p[1]), lo = Math.min(...v, 0.9), hi = Math.max(...v, 1.1), X = (m) => P + m / T * (W - 2 * P), Y = (x) => H - P - (x - lo) / (hi - lo) * (H - 2 * P);
+  s.innerHTML = '<defs><linearGradient id="heat" x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#a9570a"/><stop offset=".5" stop-color="#7c2482"/><stop offset="1" stop-color="#1c3fb4"/></linearGradient></defs>';
   put('path', { d: 'M' + P + ' ' + Y(1).toFixed(1) + 'H' + (W - P), class: 'base' }); if (l.length > 1) put('path', { d: l.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''), class: 'ln' }); put('circle', { cx: P, cy: Y(1), r: 5, class: 'from' }); if (l.length > 1) put('circle', { cx: X(l[l.length - 1][0]), cy: Y(l[l.length - 1][1]), r: 5, class: 'to' }); return s;
 }
 // A call: the one loud thing in the chat.
