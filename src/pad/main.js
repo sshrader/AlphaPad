@@ -77,7 +77,7 @@ function quote(m) { S.re = m; $('re').hidden = !m; if (m) { $('retext').textCont
 $('reoff').addEventListener('click', () => quote(null));
 const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(140, box.scrollHeight) + 'px'; };
 let pick = 0; function menu() {
-  const v = box.value, l = /^\/[a-z]*$/i.test(v) ? CMDS.filter((c) => c[0].startsWith(v.toLowerCase())) : []; $('cmds').hidden = !l.length; pick = Math.min(pick, Math.max(0, l.length - 1)); $('cmds').replaceChildren(...l.map((c, i) => { const b = btn('', () => choose(c), i === pick ? 'sel' : ''); b.append(el('b', '', c[0]), c[1] ? el('span', 'dim', ' ' + c[1]) : null, el('small', '', c[2])); return b; })); return l;
+  const v = box.value, l = /^\/[a-z]*$/i.test(v) ? CMDS.filter((c) => c[0].startsWith(v.toLowerCase())) : []; $('cmds').hidden = !l.length; pick = Math.min(pick, Math.max(0, l.length - 1)); $('cmds').replaceChildren(...l.map((c, i) => { const b = btn('', () => choose(c), i === pick ? 'sel' : ''); b.append(el('b', '', c[0]), c[1] ? el('span', 'dim', ' ' + c[1]) : '', el('small', '', c[2])); return b; })); return l;
 }
 function choose(c) { box.value = c[3] || ''; $('cmds').hidden = true; grow(); if (c[3]) box.focus(); else local(c[0].slice(1)); }
 function local(c) { if (c === 'launch') location.href = '/launch?room=' + S.room; else if (c === 'top') panel('callers'); else if (c === 'hot') panel('moving'); else help(); }
