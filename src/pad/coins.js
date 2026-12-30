@@ -26,7 +26,7 @@ export function votes(mint) {
 }
 const open = (mint, node, label) => { const b = btn('', () => act.coin(mint), 'open'); b.append(node); b.setAttribute('aria-label', label); return b; };
 const name = (c) => el('span', 'cn', el('b', '', '$' + c.s), el('small', '', c.name));
-export const flags = (c) => [c.demo ? el('span', 'flag', 'Example') : null, c.devnet ? el('span', 'flag', 'Test coin') : null, c.launched ? el('span', 'flag', 'Launched here' + (c.launched.n ? ' by ' + c.launched.n : '')) : null].filter(Boolean);
+export const flags = (c) => [c.demo ? el('span', 'flag', 'Example') : null, c.devnet ? el('span', 'flag', 'Test coin') : null, c.launched ? el('span', 'flag', c.launched.site ? 'Official AlphaPad coin' : 'Launched here' + (c.launched.n ? ' by ' + c.launched.n : '')) : null].filter(Boolean);
 
 export function coinCard(mint) {
   const a = el('article', 'coin'), v = votes(mint), top = el('div');

@@ -22,7 +22,7 @@
     <label>Call it out in<select id="room"></select></label>
     <label>What you&rsquo;ll say<input type="text" id="pitch" maxlength="200"><small>Optional. No links.</small></label>
   </div>
-  <ul class="fine"><li id="vfee"></li><li>Your launch is always marked as yours, and so is any call you make on it. Those calls don&rsquo;t count toward your ranking.</li><li>Don&rsquo;t promise anybody a profit. It&rsquo;s a memecoin, and most go to zero.</li></ul>
+  <ul class="fine"><li id="vfee"></li><li id="own" hidden>Launch from your PLATFORM_WALLET and there&rsquo;s no split: it gets all of the creator fees.</li><li id="mine">Your launch is always marked as yours, and so is any call you make on it. Those calls don&rsquo;t count toward your ranking.</li><li>Don&rsquo;t promise anybody a profit. It&rsquo;s a memecoin, and most go to zero.</li></ul>
   <div class="acts"><button type="button" class="b main" id="rev">Review</button><button type="button" class="b" id="air" hidden>Get 1 devnet SOL</button></div><p class="msg" id="rmsg" role="alert"></p>
   <div id="review" class="stack" hidden><p><strong id="rvtext"></strong></p><p class="dim" id="rvnote"></p><div class="acts"><button type="button" class="b main" id="go">Launch it</button><button type="button" class="b" id="edit">Change something</button></div></div></fieldset>
   <div class="steps" id="log" role="log"></div><div id="results"></div><p class="dim">Network: <span id="net">&hellip;</span></p></form></main>

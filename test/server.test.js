@@ -177,6 +177,7 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('a visitor session does not open admin calls', (await post('/api/admin/metadata', { logo, name: 'Sneaky', symbol: 'SNK' }, { admin: false, session: psess })).status === 401);
   check('a look-alike of the site coin is refused', (await post('/api/launch/metadata', { logo, name: 'AlphaPad Two', symbol: 'DEX' }, { admin: false, session: psess })).status === 400);
   check('the site ticker is refused', (await post('/api/launch/metadata', { logo, name: 'Other', symbol: 'ALPHAPAD' }, { admin: false, session: psess })).status === 400);
+  { const w0 = wallet(), n0 = (await post('/api/admin/challenge', { wallet: w0.address })).json, r0 = (await post('/api/admin/reserve', { wallet: w0.address, nonce: n0.nonce, signature: w0.sign(n0.message) })).json, m0 = await post('/api/admin/metadata', { logo, name: 'AlphaPad', symbol: 'ALPHAPAD' }, { session: r0.token }); check('but the admin can use it', m0.status < 300 && !!m0.json.uri, JSON.stringify(m0.json)); await post('/api/admin/release', {}, { session: r0.token }); check('and nobody else gets in that way', (await post('/api/admin/challenge', { wallet: w0.address }, { admin: false })).status === 401); }
   const pm = await post('/api/launch/metadata', { logo, name: 'Visitor Coin', symbol: 'VIS' }, { admin: false, session: psess });
   check('a visitor coin gets metadata', pm.status === 201, JSON.stringify(pm.json));
   const pmeta = await (await fetch(base + '/metadata/' + pm.json.id + '.json')).json();
