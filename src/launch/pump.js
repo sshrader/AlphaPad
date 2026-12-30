@@ -3,7 +3,7 @@
 // Both need a lookup table, set up once per wallet.
 import { AddressLookupTableProgram, ComputeBudgetProgram, Keypair, PublicKey, Transaction, TransactionMessage, VersionedTransaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
-import { PUMP_SDK, OnlinePumpSdk, getBuyTokenAmountFromSolAmount, feeSharingConfigPda, creatorVaultPda, ammCreatorVaultPda, bondingCurvePda } from '@pump-fun/pump-sdk';
+import { PUMP_SDK, OnlinePumpSdk, getBuyTokenAmountFromSolAmount, feeSharingConfigPda, creatorVaultPda, ammCreatorVaultPda, bondingCurvePda, canonicalPumpPoolPda } from '@pump-fun/pump-sdk';
 import BN from 'bn.js';
 import { inspectPump } from './guard-pump.js';
 import { signInTime, explorerTx, message, open, phase, sendAndPoll, signAndSend, wait } from './common.js';
@@ -247,16 +247,24 @@ export async function pumpCoinFees(cluster, mint) {
   return (Math.max(0, vault - RENT_FLOOR) + onCurve) / LAMPORTS_PER_SOL;
 }
 
-// The three places a split coin's fees can wait: its vault, its curve (not swept yet), and, once it has graduated to PumpSwap,
-// a wrapped SOL account.
-export function feeSpots(mint) { const m = new PublicKey(mint), c = feeSharingConfigPda(m); return [creatorVaultPda(c), bondingCurvePda(m), getAssociatedTokenAddressSync(NATIVE_MINT, ammCreatorVaultPda(c), true, TOKEN_PROGRAM_ID)]; }
-export function feesIn([vault, curve, amm]) {
-  let n = vault ? Math.max(0, vault.lamports - RENT_FLOOR) : 0; if (curve) { try { const f = PUMP_SDK.decodeBondingCurve(curve).creatorFee; if (f) n += Number(f.toString()); } catch (e) { /* a curve this SDK can't read adds nothing */ } }
+// Newer trades leave the creator's fee on the coin itself, in its curve or its PumpSwap pool, until somebody sweeps it into the
+// creator's vault. These read that part, and whose it is.
+export function onCurve(info) { if (!info) return null; try { const c = PUMP_SDK.decodeBondingCurve(info); return { n: Number((c.creatorFee || 0).toString()), who: c.creator }; } catch (e) { return null; } }
+export function inPool(info) { const d = info && Buffer.from(info.data); return d && d.length >= 287 ? { n: Number(d.readBigUInt64LE(279)), who: new PublicKey(d.subarray(211, 243)) } : null; }
+// The four places a split coin's fees can wait: its vault, its curve, its pool, and a wrapped SOL account for PumpSwap fees.
+export function feeSpots(mint) { const m = new PublicKey(mint), c = feeSharingConfigPda(m); return [creatorVaultPda(c), bondingCurvePda(m), getAssociatedTokenAddressSync(NATIVE_MINT, ammCreatorVaultPda(c), true, TOKEN_PROGRAM_ID), canonicalPumpPoolPda(m)]; }
+export function feesIn([vault, curve, amm, pool]) {
+  let n = (vault ? Math.max(0, vault.lamports - RENT_FLOOR) : 0) + (onCurve(curve) || { n: 0 }).n + (inPool(pool) || { n: 0 }).n;
   if (amm && amm.owner.equals(TOKEN_PROGRAM_ID) && amm.data.length >= 72) n += Number(Buffer.from(amm.data).readBigUInt64LE(64)); return n;
 }
-// Many coins at once: 33 per question. Returns lamports by mint.
+// Many coins at once: 25 per question. Returns lamports by mint.
 export async function pumpFeesOf(cluster, mints) {
-  const { conn } = await open(cluster), out = {}; for (let i = 0; i < mints.length; i += 33) { const b = mints.slice(i, i + 33), a = await conn.getMultipleAccountsInfo(b.flatMap(feeSpots), 'confirmed'); b.forEach((m, j) => { out[m] = feesIn(a.slice(j * 3, j * 3 + 3)); }); } return out;
+  const { conn } = await open(cluster), out = {}; for (let i = 0; i < mints.length; i += 25) { const b = mints.slice(i, i + 25), a = await conn.getMultipleAccountsInfo(b.flatMap(feeSpots), 'confirmed'); b.forEach((m, j) => { out[m] = feesIn(a.slice(j * 4, j * 4 + 4)); }); } return out;
+}
+
+// Fees still on coins this wallet created without a split. Returns what each holds and the steps that move it to the wallet's vault.
+export async function pumpUnswept(cluster, user, mints) {
+  const { conn } = await open(cluster), me = new PublicKey(user), out = []; for (let i = 0; i < mints.length; i += 50) { const b = mints.slice(i, i + 50).map((m) => new PublicKey(m)), a = await conn.getMultipleAccountsInfo(b.flatMap((m) => [bondingCurvePda(m), canonicalPumpPoolPda(m)]), 'confirmed'); b.forEach((m, j) => { const c = onCurve(a[j * 2]), p = inPool(a[j * 2 + 1]); if (c && c.n > 0 && c.who.equals(me)) out.push({ mint: m.toBase58(), n: c.n, at: 'curve' }); if (p && p.n > 0 && p.who.equals(me)) out.push({ mint: m.toBase58(), n: p.n, at: 'pool' }); }); } return out.sort((x, y) => y.n - x.n);
 }
 
 export async function payOutPumpFees({ cluster, wallet, user, mint }, step) {
@@ -275,11 +283,13 @@ export async function pumpCreatorFees(cluster, address) {
   return Number(bal.toString()) / LAMPORTS_PER_SOL;
 }
 
-export async function claimPumpCreatorFees({ cluster, wallet, user }, step) {
+export async function claimPumpCreatorFees({ cluster, wallet, user, mints = [] }, step) {
   const { cfg, conn } = await open(cluster);
   const userKey = new PublicKey(user);
-  const ixs = await new OnlinePumpSdk(conn).collectCoinCreatorFeeInstructions(userKey, userKey);
-  const tx = new Transaction().add(...ixs);
-  if (cfg.priority) tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: cfg.priority }));
+  const collect = await new OnlinePumpSdk(conn).collectCoinCreatorFeeInstructions(userKey, userKey), left = await pumpUnswept(cluster, user, mints), sweeps = [];
+  for (const s of left.slice(0, 5)) { const q = { payer: userKey, mint: new PublicKey(s.mint), quoteMint: NATIVE_MINT, quoteTokenProgram: TOKEN_PROGRAM_ID }; sweeps.push(s.at === 'curve' ? await PUMP_SDK.sweepCreatorFeeInstruction({ ...q, creator: userKey }) : await PUMP_SDK.sweepPoolCreatorFeeInstruction({ ...q, coinCreator: userKey })); }
+  // As many coins as fit in one transaction, the fullest first. Another claim takes the rest.
+  const build = (k) => { const t = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 200000 + 90000 * k }), ...(cfg.priority ? [ComputeBudgetProgram.setComputeUnitPrice({ microLamports: cfg.priority })] : []), ...sweeps.slice(0, k), ...collect); t.feePayer = userKey; t.recentBlockhash = '11111111111111111111111111111111'; return t; };
+  const fits = (t) => { try { return t.serialize({ requireAllSignatures: false, verifySignatures: false }).length <= MAX_TX_BYTES; } catch (e) { return false; } }; let k = sweeps.length, tx = build(k); while (k > 0 && !fits(tx)) tx = build(--k);
   return signAndSend(step, conn, cfg, wallet, userKey, tx, 'claim');
 }

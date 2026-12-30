@@ -5,7 +5,7 @@ import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@s
 import { PUMP_SDK } from '@pump-fun/pump-sdk';
 import { inspect } from '../src/launch/guard.js';
 import { tipTx } from '../src/launch/tip.js';
-import { feeSpots, feesIn } from '../src/launch/pump.js';
+import { feeSpots, feesIn, inPool } from '../src/launch/pump.js';
 import { OnlinePumpSdk, feeSharingConfigPda } from '@pump-fun/pump-sdk';
 import { TOKEN_PROGRAM_ID as TOKENS } from '@solana/spl-token';
 import { inspectPump } from '../src/launch/guard-pump.js';
@@ -58,7 +58,7 @@ assert.throws(() => runPump(notMine), /creator/);
 (async () => {
 { // Fees: looked for exactly where pump.fun's own library looks, and added up right.
   const mint = Keypair.generate().publicKey, spots = feeSpots(mint).map(String), asked = [], conn = { getAccountInfo: async (k) => { asked.push(String(k)); return null; }, getMultipleAccountsInfo: async (l) => { asked.push(...l.map(String)); return l.map(() => null); }, getMinimumBalanceForRentExemption: async () => 890880 };
-  await new OnlinePumpSdk(conn).getCreatorVaultBalanceBothPrograms(feeSharingConfigPda(mint)); assert(asked.includes(spots[0]) && asked.includes(spots[2]), 'fee vault addresses differ from the library'); asked.length = 0; await new OnlinePumpSdk(conn).buildDistributeCreatorFeesInstructions(mint).catch(() => {}); assert(asked.includes(spots[1]) && asked.includes(spots[2]), 'curve or graduated vault address differs');
+  await new OnlinePumpSdk(conn).getCreatorVaultBalanceBothPrograms(feeSharingConfigPda(mint)); assert(asked.includes(spots[0]) && asked.includes(spots[2]), 'fee vault addresses differ from the library'); asked.length = 0; await new OnlinePumpSdk(conn).buildDistributeCreatorFeesInstructions(mint).catch(() => {}); assert(asked.includes(spots[1]) && asked.includes(spots[2]) && asked.includes(spots[3]), 'curve, graduated vault or pool address differs'); const pool = Buffer.alloc(300); user.toBuffer().copy(pool, 211); pool.writeBigUInt64LE(4200n, 279); assert.equal(inPool({ data: pool }).n, 4200); assert(inPool({ data: pool }).who.equals(user)); assert.equal(inPool({ data: pool.subarray(0, 250) }), null); assert.equal(feesIn([null, null, null, { data: pool }]), 4200);
   const wsol = Buffer.alloc(165); wsol.writeBigUInt64LE(7000n, 64); assert.equal(feesIn([null, null, null]), 0); assert.equal(feesIn([{ lamports: 890880 }, null, null]), 0); assert.equal(feesIn([{ lamports: 890880 + 5000 }, null, { owner: TOKENS, data: wsol }]), 12000); assert.equal(feesIn([null, { data: Buffer.alloc(3) }, { owner: user, data: wsol }]), 0);
 }
 console.log('Guard tests passed');
