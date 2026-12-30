@@ -1,3 +1,5 @@
+<img src="public/logo.svg" alt="AlphaPad logo" width="96">
+
 # AlphaPad
 
 One place to talk about Solana coins: live rooms, instant coin lookups, calls with a public record, and a launcher.
