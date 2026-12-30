@@ -12,7 +12,7 @@ import { vaultPair, swapKeys, withUpgradedVaults } from './vaults.js';
 import { PUBLIC_DEVNET, signInTime, explorerTx, message, open, phase, sendAndPoll, signAndSend } from './common.js';
 import { launchPumpBatch } from './pump.js';
 export { sendTip } from './tip.js';
-export { addPumpSplit, pumpCoinFees, payOutPumpFees, pumpCreatorFees, claimPumpCreatorFees } from './pump.js';
+export { addPumpSplit, pumpCoinFees, pumpFeesOf, payOutPumpFees, pumpCreatorFees, claimPumpCreatorFees } from './pump.js';
 
 const COST_PER_COIN = 0.03; // rough rent and network fees for one launch, in SOL
 

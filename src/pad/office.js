@@ -1,6 +1,7 @@
 // The office: reports, people, rooms, launches.
 import { $, el, btn, link, num, ago, theme } from './ui.js';
 import { api, short } from './launchform.js';
+import { fees } from './fees.js';
 theme();
 let token = ''; try { token = sessionStorage.getItem('pad:admin') || ''; } catch (e) { /* fine */ }
 const post = api(() => token), say = (t) => { $('msg').textContent = t || ''; };
@@ -15,7 +16,7 @@ async function load() {
   rows('reports', s.reports.map((x) => row(x.by + ' (' + x.n + (x.n === 1 ? ' report' : ' reports') + ')', x.t + ', ' + ago(x.at) + ' ago in ' + x.c, btn('Remove', () => run('message', { what: 'remove', id: x.id }), 'b small bad'), btn('It\u2019s fine', () => run('message', { what: 'restore', id: x.id }).then(() => run('message', { what: 'keep', id: x.id })), 'b small'), btn('Mute a day', () => run('person', { what: 'mute', uid: x.uid }), 'b small'))), 'Nothing reported.');
   rows('people', [...s.mods.map((n) => row(n, 'Moderator', btn('Remove as mod', () => run('person', { what: 'unmod', name: n }), 'b small'))), ...s.banned.map((b) => row(b.n, b.until - Date.now() > 3e11 ? 'Banned' : 'Muted until ' + new Date(b.until).toLocaleString(), btn('Let back in', () => run('person', { what: 'free', uid: b.id, name: b.n }), 'b small')))], 'No mods yet and nobody is muted.');
   rows('rooms', s.rooms.map((x) => row(x.name, (x.byn ? 'Run by ' + x.byn : 'Official') + (x.about ? '. ' + x.about : ''), x.id === 'lobby' ? null : (() => { const b = btn('Close', () => { if (b.dataset.sure) run('room', { what: 'close', id: x.id }); else { b.dataset.sure = 1; b.textContent = 'Delete it and its messages?'; } }, 'b small bad'); return b; })())), '');
-  rows('coins', s.rows.map((x) => row('$' + x.symbol + ', ' + x.name, (x.by || 'You') + ' on ' + (x.venue === 'pump' ? 'pump.fun' : 'LaunchLab') + ', ' + short(x.mint) + ', ' + ago(x.at) + ' ago', btn('Take off the list', () => run('remove', { id: x.id, pub: x.pub }), 'b small'))), 'No launches yet.');
+  fees(s, token); rows('coins', s.rows.map((x) => row('$' + x.symbol + ', ' + x.name, (x.by || 'You') + ' on ' + (x.venue === 'pump' ? 'pump.fun' : 'LaunchLab') + ', ' + short(x.mint) + ', ' + ago(x.at) + ' ago', btn('Take off the list', () => run('remove', { id: x.id, pub: x.pub }), 'b small'))), 'No launches yet.');
 }
 /* ---------- pictures ---------- */
 let every = false; const seen = new Map();

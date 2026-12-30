@@ -58,6 +58,10 @@ Off until you turn them on in `/admin`. Members can post pictures once their acc
 
 In `/admin` you can delete a picture, delete it and ban its poster along with all their pictures, or lock it away. **Lock it away** is only for child abuse material: nobody can open it in AlphaPad any more, but the file is kept in `/data/media/locked`, because US law says providers must report it to [NCMEC's CyberTipline](https://report.cybertip.org) and keep what they report for a year. Talk to a lawyer about how that applies to you.
 
+## Claim fees
+
+In `/admin`, under **Fees**, connect your `PLATFORM_WALLET` to see and claim: creator fees on coins that wallet launched, the site's share of members' pump.fun coins, and LaunchLab site fees if `PLATFORM_ID` is set. Members' fees wait on each coin until somebody pays them out, which sends the creator and the site their parts at once. Members claim their own fees on pump.fun or Raydium.
+
 ## Launch the site's own coin
 
 Open `/admin` and use **Launch the official coin**. Members can't use the tickers ALPHAPAD, ALPHA or PAD, but the admin can. It's posted by AlphaPad and marked as the official coin. Launch from `PLATFORM_WALLET` and there's no fee split.

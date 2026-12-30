@@ -5,6 +5,9 @@ import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@s
 import { PUMP_SDK } from '@pump-fun/pump-sdk';
 import { inspect } from '../src/launch/guard.js';
 import { tipTx } from '../src/launch/tip.js';
+import { feeSpots, feesIn } from '../src/launch/pump.js';
+import { OnlinePumpSdk, feeSharingConfigPda } from '@pump-fun/pump-sdk';
+import { TOKEN_PROGRAM_ID as TOKENS } from '@solana/spl-token';
 import { inspectPump } from '../src/launch/guard-pump.js';
 
 const user = Keypair.generate().publicKey, mint = Keypair.generate().publicKey, platform = Keypair.generate().publicKey;
@@ -52,5 +55,12 @@ const bigger = await pumpIxs({ bps: 500 }), elsewhere = await pumpIxs({ uri: 'ht
 assert.throws(() => runPump(bigger), /fee split/);
 assert.throws(() => runPump(elsewhere), /coin details/);
 assert.throws(() => runPump(notMine), /creator/);
+(async () => {
+{ // Fees: looked for exactly where pump.fun's own library looks, and added up right.
+  const mint = Keypair.generate().publicKey, spots = feeSpots(mint).map(String), asked = [], conn = { getAccountInfo: async (k) => { asked.push(String(k)); return null; }, getMultipleAccountsInfo: async (l) => { asked.push(...l.map(String)); return l.map(() => null); }, getMinimumBalanceForRentExemption: async () => 890880 };
+  await new OnlinePumpSdk(conn).getCreatorVaultBalanceBothPrograms(feeSharingConfigPda(mint)); assert(asked.includes(spots[0]) && asked.includes(spots[2]), 'fee vault addresses differ from the library'); asked.length = 0; await new OnlinePumpSdk(conn).buildDistributeCreatorFeesInstructions(mint).catch(() => {}); assert(asked.includes(spots[1]) && asked.includes(spots[2]), 'curve or graduated vault address differs');
+  const wsol = Buffer.alloc(165); wsol.writeBigUInt64LE(7000n, 64); assert.equal(feesIn([null, null, null]), 0); assert.equal(feesIn([{ lamports: 890880 }, null, null]), 0); assert.equal(feesIn([{ lamports: 890880 + 5000 }, null, { owner: TOKENS, data: wsol }]), 12000); assert.equal(feesIn([null, { data: Buffer.alloc(3) }, { owner: user, data: wsol }]), 0);
+}
 console.log('Guard tests passed');
+})().catch((e) => { console.error(e); process.exit(1); });
 })().catch((e) => { console.error(e); process.exit(1); });

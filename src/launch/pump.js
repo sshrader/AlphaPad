@@ -2,8 +2,8 @@
 // gives the site its share: in the same transaction when it fits, otherwise in a second one approved at the same time.
 // Both need a lookup table, set up once per wallet.
 import { AddressLookupTableProgram, ComputeBudgetProgram, Keypair, PublicKey, Transaction, TransactionMessage, VersionedTransaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { NATIVE_MINT, TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import { PUMP_SDK, OnlinePumpSdk, getBuyTokenAmountFromSolAmount, feeSharingConfigPda, creatorVaultPda } from '@pump-fun/pump-sdk';
+import { NATIVE_MINT, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { PUMP_SDK, OnlinePumpSdk, getBuyTokenAmountFromSolAmount, feeSharingConfigPda, creatorVaultPda, ammCreatorVaultPda, bondingCurvePda } from '@pump-fun/pump-sdk';
 import BN from 'bn.js';
 import { inspectPump } from './guard-pump.js';
 import { signInTime, explorerTx, message, open, phase, sendAndPoll, signAndSend, wait } from './common.js';
@@ -245,6 +245,18 @@ export async function pumpCoinFees(cluster, mint) {
   const curve = await new OnlinePumpSdk(conn).fetchBondingCurve(mintKey);
   if (curve && curve.creatorFee) onCurve = Number(curve.creatorFee.toString());
   return (Math.max(0, vault - RENT_FLOOR) + onCurve) / LAMPORTS_PER_SOL;
+}
+
+// The three places a split coin's fees can wait: its vault, its curve (not swept yet), and, once it has graduated to PumpSwap,
+// a wrapped SOL account.
+export function feeSpots(mint) { const m = new PublicKey(mint), c = feeSharingConfigPda(m); return [creatorVaultPda(c), bondingCurvePda(m), getAssociatedTokenAddressSync(NATIVE_MINT, ammCreatorVaultPda(c), true, TOKEN_PROGRAM_ID)]; }
+export function feesIn([vault, curve, amm]) {
+  let n = vault ? Math.max(0, vault.lamports - RENT_FLOOR) : 0; if (curve) { try { const f = PUMP_SDK.decodeBondingCurve(curve).creatorFee; if (f) n += Number(f.toString()); } catch (e) { /* a curve this SDK can't read adds nothing */ } }
+  if (amm && amm.owner.equals(TOKEN_PROGRAM_ID) && amm.data.length >= 72) n += Number(Buffer.from(amm.data).readBigUInt64LE(64)); return n;
+}
+// Many coins at once: 33 per question. Returns lamports by mint.
+export async function pumpFeesOf(cluster, mints) {
+  const { conn } = await open(cluster), out = {}; for (let i = 0; i < mints.length; i += 33) { const b = mints.slice(i, i + 33), a = await conn.getMultipleAccountsInfo(b.flatMap(feeSpots), 'confirmed'); b.forEach((m, j) => { out[m] = feesIn(a.slice(j * 3, j * 3 + 3)); }); } return out;
 }
 
 export async function payOutPumpFees({ cluster, wallet, user, mint }, step) {
